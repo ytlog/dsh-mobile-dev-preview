@@ -40,4 +40,4 @@ npm view dsh-mobile-dev-preview dist-tags --json
 
 社区市场使用独立审核。准备投稿时，将仓库标记为 `dsh-plugin`，再向 Awesome DSH Plugin 提交 `data/plugins/ytlog__mobile-dev-preview.yml`，分类填写 `ui`。使用 GitHub Release 分发时，可用条目的 `tarball` 字段指向固定标签下的 `.tgz` 附件。市场截图在仓库根目录的 `screenshots.json` 声明，展示 Android 和 iOS 的屏幕标注。 [社区投稿说明](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)
 
-需要在 DSH 原生「发现」中提供团队目录时，使用项目的可安装版本生成格式为 `1` 的索引，再通过「插件 → 发现 → 添加索引源」接入。 [DSH 插件索引文档](https://deepseek-harness.github.io/deepseek-harness/guide/plugin-market)
+仓库根目录的 `index.json` 即为 DSH 格式 `1` 的插件索引，可通过 `npm run market:index` 本地重新生成；推送 `v*` 标签时，`.github/workflows/market-index.yml` 会自动刷新并提交 `index.json`。在 DSH 中开启实验性的「自定义插件索引」后，通过「插件 → 发现 → 添加索引源」添加 `https://raw.githubusercontent.com/ytlog/mobile-dev-preview/main/index.json` 即可检测新版本并一键升级。 [DSH 插件索引文档](https://deepseek-harness.github.io/deepseek-harness/guide/plugin-market)
