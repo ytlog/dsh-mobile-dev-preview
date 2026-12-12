@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.4
+
+- Removes the `engines` version constraints (`dsh` and `node`) from `package.json` so the plugin can load on newer DeepSeek Harness releases such as `0.3.0-rc.1`.
+
 ## 0.1.0-alpha.3
 
 - Combines preview and device control in one live view. Annotation still freezes the frame and pauses device input.
