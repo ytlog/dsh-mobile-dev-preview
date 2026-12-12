@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.5
+
+- Commits the built client bundle (`dist/client.js`) to the repository so installing directly from GitHub (`github:ytlog/mobile-dev-preview`) loads the sidebar UI without running build scripts.
+
 ## 0.1.0-alpha.4
 
 - Removes the `engines` version constraints (`dsh` and `node`) from `package.json` so the plugin can load on newer DeepSeek Harness releases such as `0.3.0-rc.1`.
