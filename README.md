@@ -37,7 +37,7 @@ No more taking screenshots on your phone, transferring files to your computer, o
 2. In DeepSeek Harness Desktop, open **Plugins → Add plugin**. If prompted, choose **Install a third-party plugin**.
 3. Select the local file or path option, then select the downloaded `.tgz` or paste its absolute path. Restart Harness when prompted.
 
-Prefer the terminal? See [Install with the CLI](docs/advanced.md#install-with-the-cli). To check for updates directly inside Harness, enable **Custom plugin indexes** under **Plugins → Experimental plugins**, open **Plugins → Discover → Add index source**, and add `https://raw.githubusercontent.com/ytlog/mobile-dev-preview/main/index.json`.
+Prefer the terminal? See [Install with the CLI](docs/advanced.md#install-with-the-cli).
 
 ### 2. Connect your device
 

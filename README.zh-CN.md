@@ -37,7 +37,7 @@
 2. 在 DeepSeek Harness 桌面端打开 **插件 → 添加插件**。如有提示，选择 **安装第三方插件**。
 3. 选择本地文件或路径，选中下载的 `.tgz`，也可以粘贴它的绝对路径。按提示重启 Harness。
 
-习惯用终端安装？请查看[命令行安装说明](docs/advanced.zh-CN.md#命令行安装)。如需在 Harness 内自动检测更新并一键升级，可在 **插件 → 实验性插件** 中开启 **自定义插件索引**，随后在 **插件 → 发现 → 添加索引源** 中添加 `https://raw.githubusercontent.com/ytlog/mobile-dev-preview/main/index.json`。
+习惯用终端安装？请查看[命令行安装说明](docs/advanced.zh-CN.md#命令行安装)。
 
 ### 2. 配置环境并连接设备
 

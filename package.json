@@ -28,7 +28,6 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "market:index": "node scripts/generate-market-index.mjs",
     "test": "node --test",
     "release:pack": "npm test && node scripts/package-release.mjs",
     "prepack": "npm run build"
