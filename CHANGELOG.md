@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.6
+
+- Compacts the preview header by merging device navigation buttons into the action bar as tooltipped icon controls and tightening toolbar and stage spacing so the device screen gets more vertical space.
+
 ## 0.1.0-alpha.5
 
 - Commits the built client bundle (`dist/client.js`) to the repository so installing directly from GitHub (`github:ytlog/mobile-dev-preview`) loads the sidebar UI without running build scripts.
