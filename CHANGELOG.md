@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.8
+
+- Adds iOS Simulator touch, long-press, swipe, Home/Lock buttons, keyboard/text input (with clipboard paste fallback for non-ASCII text), and accessibility UI layout snapping on macOS via AXe (`v2.2.0`), with one-click installation in Environment Setup.
+- Adds a dedicated **iOS Simulator** tab in Environment Setup on macOS to probe `xcrun simctl`, booted simulators, `AXe`, screen capture, input, accessibility layout tree, and Simulator Media access.
+
 ## 0.1.0-alpha.7
 
 - Adds HarmonyOS NEXT / OpenHarmony (`hdc`) environment capability detection in Environment Setup (detecting `hdc`, device connection, `snapshot_display` / `uitest screenCap`, `uitest uiInput`, `uitest dumpLayout`, `hdc file recv`, and `hdc fport`).
