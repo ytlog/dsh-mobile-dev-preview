@@ -1,4 +1,4 @@
-import { asView, ByteReader, coreDevicePackets } from '../packets.js'
+import { asView, ByteReader, coreDevicePackets, harmonyStreamPackets } from '../packets.js'
 import { defaultT } from './locales.js'
 
 function appendBytes(first, second) {
@@ -183,8 +183,39 @@ async function mp4Video(request, path, signal, paint, fault, t) {
   }
 }
 
+async function harmonyVideo(reader, paint, onFormat, signal) {
+  let width = 0
+  let height = 0
+  for await (const data of harmonyStreamPackets(reader)) {
+    if (signal.aborted) break
+    const frame = await createImageBitmap(new Blob([data], { type: 'image/jpeg' }))
+    try {
+      if (signal.aborted) break
+      if (frame.width !== width || frame.height !== height) {
+        width = frame.width
+        height = frame.height
+        onFormat({ width, height, rotation: 0 })
+      }
+      paint(frame)
+    } finally {
+      frame.close()
+    }
+  }
+}
+
 export async function monitorVideo(info, request, signal, paint, onFormat, onError, t = defaultT) {
   const path = '/sessions/' + info.id
+  if (info.mode === 'harmony-stream') {
+    const response = await request(path + '/video', { signal })
+    if (!response.ok) throw new Error((await response.json()).error)
+    const reader = new ByteReader(response.body)
+    try {
+      await harmonyVideo(reader, paint, onFormat, signal)
+    } finally {
+      await reader.close()
+    }
+    return
+  }
   const decoder = decoderFor(paint, onError, t)
   let initialConfig
   try {

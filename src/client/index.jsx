@@ -793,7 +793,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
 
   useEffect(() => {
     if (!tab.visible || !REFRESHING_SNAPSHOTS.has(connected?.mode) || marking) return
-    const interval = connected?.mode === 'harmony' ? 300 : (connected?.mode === 'simulator' && connected?.input ? 400 : 800)
+    const interval = connected?.mode === 'harmony' ? 120 : (connected?.mode === 'simulator' && connected?.input ? 400 : 800)
     let running = true
     let timer
     async function tick() {
@@ -834,7 +834,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       if (pressed) keys.current.set(event.code, usage)
       else keys.current.delete(event.code)
       queue?.push({ kind: 'hid', usages: [...keys.current.values()] })
-    } else if (pressed && (connected.mode === 'scrcpy' || connected.mode === 'harmony' || connected.mode === 'simulator')) {
+    } else if (pressed && (connected.mode === 'scrcpy' || connected.mode === 'harmony' || connected.mode === 'harmony-stream' || connected.mode === 'simulator')) {
       const supported = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Tab', 'Backspace', 'Delete', 'Escape']
       if (supported.includes(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.preventDefault()
@@ -1036,7 +1036,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
         </footer>
       </aside>}
     </div>
-    {canControl && (connected.mode === 'scrcpy' || connected.mode === 'harmony' || connected.mode === 'simulator') && <form className="mdp-textbar" onSubmit={event => {
+    {canControl && (connected.mode === 'scrcpy' || connected.mode === 'harmony' || connected.mode === 'harmony-stream' || connected.mode === 'simulator') && <form className="mdp-textbar" onSubmit={event => {
       event.preventDefault()
       if (!text) return
       operation.current?.queue?.push({ kind: 'text', text })

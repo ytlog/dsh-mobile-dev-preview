@@ -1,6 +1,6 @@
 import { execFile, spawn } from 'node:child_process'
 import { accessSync, constants, readdirSync, statSync } from 'node:fs'
-import { delimiter, isAbsolute, join, resolve } from 'node:path'
+import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { promisify } from 'node:util'
 import { managedIOSPython, managedPaths } from './tool-paths.js'
@@ -129,6 +129,77 @@ export function hdcPath(config = {}) {
     return executable('/opt/homebrew/bin/hdc') || executable('/usr/local/bin/hdc')
   }
   if (process.platform !== 'win32') return executable('/usr/local/bin/hdc')
+}
+
+function existingFile(file) {
+  if (!file) return undefined
+  try {
+    return statSync(file, { throwIfNoEntry: false })?.isFile() ? file : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function agentInPluginLib(directory) {
+  if (!directory) return undefined
+  try {
+    const entries = readdirSync(directory, { withFileTypes: true })
+      .filter(entry => entry.isFile())
+      .map(entry => entry.name)
+    const jars = entries
+      .filter(name => /^hosscrcpy.*\.jar$/i.test(name))
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+    if (jars.length) return { kind: 'jar', path: join(directory, jars[0]) }
+    const agents = entries
+      .filter(name => /^(?:uitest_)?agent.*\.so$/i.test(name))
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+    if (agents.length) return { kind: 'so', path: join(directory, agents[0]) }
+  } catch {}
+}
+
+export function harmonyAgentSource(config = {}) {
+  const configured = config.harmonyAgentPath ?? process.env.DSH_MOBILE_HARMONY_AGENT
+  if (configured === '') return undefined
+  if (configured) {
+    const file = existingFile(configured)
+    if (file) return { kind: /\.(?:jar|zip)$/i.test(file) ? 'jar' : 'so', path: file }
+  }
+  const libDirs = []
+  const seen = new Set()
+  const addDir = dir => {
+    if (!dir) return
+    const normalized = resolve(dir)
+    if (!seen.has(normalized)) {
+      seen.add(normalized)
+      libDirs.push(normalized)
+    }
+  }
+  const hdc = hdcPath(config)
+  if (hdc) {
+    let cursor = dirname(hdc)
+    for (let depth = 0; depth < 6; depth++) {
+      addDir(join(cursor, 'plugins', 'screen-mirroring', 'lib'))
+      const parent = dirname(cursor)
+      if (parent === cursor) break
+      cursor = parent
+    }
+  }
+  const home = homedir()
+  if (process.platform === 'darwin') {
+    addDir('/Applications/DevEco-Studio.app/Contents/plugins/screen-mirroring/lib')
+    addDir(join(home, 'Applications', 'DevEco-Studio.app', 'Contents', 'plugins', 'screen-mirroring', 'lib'))
+  } else if (process.platform === 'win32') {
+    const local = process.env.LOCALAPPDATA || home
+    const programFiles = process.env.ProgramFiles || 'C:\\Program Files'
+    addDir(join(programFiles, 'Huawei', 'DevEco Studio', 'plugins', 'screen-mirroring', 'lib'))
+    addDir(join(local, 'Huawei', 'DevEco Studio', 'plugins', 'screen-mirroring', 'lib'))
+  } else {
+    addDir(join(home, 'DevEco-Studio', 'plugins', 'screen-mirroring', 'lib'))
+  }
+  for (const dir of libDirs) {
+    const found = agentInPluginLib(dir)
+    if (found) return found
+  }
 }
 
 export function command(file, args, options = {}) {

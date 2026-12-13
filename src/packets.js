@@ -51,6 +51,14 @@ export async function* coreDevicePackets(reader) {
   }
 }
 
+export async function* harmonyStreamPackets(reader) {
+  for (let header; (header = await reader.read(4, true));) {
+    const size = asView(header).getUint32(0)
+    if (size < 4) throw new Error('鸿蒙视频帧长度无效。')
+    yield await reader.read(size)
+  }
+}
+
 // Convert length-prefixed HEVC samples and its hvcC parameter arrays to Annex B for ffmpeg.
 export function hevcConfigurationAnnexB(bytes) {
   const view = asView(bytes)

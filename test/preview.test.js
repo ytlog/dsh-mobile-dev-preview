@@ -2,10 +2,12 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { createServer as createTcpServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import test from 'node:test'
+import { deflateRawSync } from 'node:zlib'
 import { androidInputPacket } from '../src/android.js'
 import { avcCodec } from '../src/client/video.js'
 import { createDraftAnnotations } from '../src/client/draft-annotations.js'
@@ -15,9 +17,12 @@ import { harmonyLayout, hitLayout, iosSimulatorLayout, parentElement, similarPix
 import { createTranslator, displayDeviceName, displayFileRoot, en, localizeMessage, zh } from '../src/client/locales.js'
 import { androidButtons, harmonyButtons, iphoneButtons, shortcutKey, simulatorButtons } from '../src/device-commands.js'
 import { filePath } from '../src/device-files.js'
-import { harmonyInputCommand, parseHarmonyProbe, parseHdcHelp, parseHdcTargets, parseHdcVersion } from '../src/harmony.js'
+import {
+  extractZipEntry, findJpegEnd, framePacket, harmonyInputCommand, harmonyRpcInput, harmonyStreamScale,
+  packUitestRpc, parseHarmonyProbe, parseHdcHelp, parseHdcTargets, parseHdcVersion, selectHarmonyAgentEntry,
+} from '../src/harmony.js'
 import { createMobileHost, validateInput } from '../src/host.js'
-import { ByteReader, coreDevicePackets, hevcConfigurationAnnexB, hevcSampleAnnexB } from '../src/packets.js'
+import { ByteReader, coreDevicePackets, harmonyStreamPackets, hevcConfigurationAnnexB, hevcSampleAnnexB } from '../src/packets.js'
 import { startWda, wdaTargets } from '../src/wda.js'
 import { bootedIosSimulators, parseAxeDisplays, parseAxeVersion, simulatorInputArgs, startSimulator } from '../src/simulator.js'
 
@@ -809,3 +814,249 @@ test('client locales keep zh and en keys aligned and localize host strings', () 
   assert.equal(localizeMessage('iPhone 输入失败，状态 502', tEn), 'iPhone input failed with status 502')
   assert.equal(localizeMessage('找不到 Android SDK 的 adb。', tZh), '找不到 Android SDK 的 adb。')
 })
+
+function buildTestZip(files) {
+  const locals = []
+  const centrals = []
+  let offset = 0
+  for (const { name, data, deflate } of files) {
+    const nameBuf = Buffer.from(name, 'utf8')
+    const body = deflate ? deflateRawSync(data) : data
+    const method = deflate ? 8 : 0
+    const local = Buffer.alloc(30 + nameBuf.length)
+    local.writeUInt32LE(0x04034b50, 0)
+    local.writeUInt16LE(20, 4)
+    local.writeUInt16LE(method, 8)
+    local.writeUInt32LE(body.length, 18)
+    local.writeUInt32LE(data.length, 22)
+    local.writeUInt16LE(nameBuf.length, 26)
+    nameBuf.copy(local, 30)
+    locals.push(local, body)
+
+    const central = Buffer.alloc(46 + nameBuf.length)
+    central.writeUInt32LE(0x02014b50, 0)
+    central.writeUInt16LE(20, 4)
+    central.writeUInt16LE(20, 6)
+    central.writeUInt16LE(method, 10)
+    central.writeUInt32LE(body.length, 20)
+    central.writeUInt32LE(data.length, 24)
+    central.writeUInt16LE(nameBuf.length, 28)
+    central.writeUInt32LE(offset, 42)
+    nameBuf.copy(central, 46)
+    centrals.push(central)
+    offset += local.length + body.length
+  }
+  const cdBuffer = Buffer.concat(centrals)
+  const eocd = Buffer.alloc(22)
+  eocd.writeUInt32LE(0x06054b50, 0)
+  eocd.writeUInt16LE(files.length, 8)
+  eocd.writeUInt16LE(files.length, 10)
+  eocd.writeUInt32LE(cdBuffer.length, 12)
+  eocd.writeUInt32LE(offset, 16)
+  return Buffer.concat([...locals, cdBuffer, eocd])
+}
+
+test('harmony stream helpers parse JPEG boundaries, ZIP agents, scale and RPC inputs', async () => {
+  // JPEG with APP0 (containing fake FF D9 bytes) and SOS (containing stuffed FF 00 bytes)
+  const sampleJpeg = Buffer.from([
+    0xff, 0xd8,
+    0xff, 0xe0, 0x00, 0x06, 0xff, 0xd9, 0x01, 0x02,
+    0xff, 0xda, 0x00, 0x04, 0x00, 0x00,
+    0x12, 0xff, 0x00, 0x34, 0xff, 0xd9,
+  ])
+  const trailing = Buffer.concat([sampleJpeg, Buffer.from([0x0a, 0xff, 0xd8])])
+  assert.equal(findJpegEnd(trailing, 0), sampleJpeg.length)
+  assert.equal(findJpegEnd(sampleJpeg.subarray(0, sampleJpeg.length - 1), 0), -1)
+
+  const packet = framePacket(sampleJpeg)
+  const stream = (async function* () {
+    yield packet.subarray(0, 3)
+    yield packet.subarray(3, 11)
+    yield packet.subarray(11)
+  })()
+  const decoded = []
+  for await (const frame of harmonyStreamPackets(new ByteReader(stream))) decoded.push(Buffer.from(frame))
+  assert.equal(decoded.length, 1)
+  assert.deepEqual(decoded[0], sampleJpeg)
+
+  const entries = ['uitest_agent_1.1.5.so', 'uitest_agent_1.2.6.so', 'uitest_agent_x86_1.1.12.so', 'a/b.class']
+  assert.equal(selectHarmonyAgentEntry(entries, 'aarch64'), 'uitest_agent_1.2.6.so')
+  assert.equal(selectHarmonyAgentEntry(entries, 'x86_64'), 'uitest_agent_x86_1.1.12.so')
+
+  const zip = buildTestZip([
+    { name: 'uitest_agent_1.1.5.so', data: Buffer.from('old-arm'), deflate: false },
+    { name: 'uitest_agent_1.2.6.so', data: Buffer.from('new-arm-agent'), deflate: true },
+    { name: 'uitest_agent_x86_1.1.12.so', data: Buffer.from('x86-agent'), deflate: true },
+  ])
+  const arm = extractZipEntry(zip, names => selectHarmonyAgentEntry(names, 'aarch64'))
+  assert.equal(arm.name, 'uitest_agent_1.2.6.so')
+  assert.equal(arm.data.toString('utf8'), 'new-arm-agent')
+  const x86 = extractZipEntry(zip, names => selectHarmonyAgentEntry(names, 'x86_64'))
+  assert.equal(x86.name, 'uitest_agent_x86_1.1.12.so')
+  assert.equal(x86.data.toString('utf8'), 'x86-agent')
+
+  assert.equal(harmonyStreamScale(1280, 2832), 0.5)
+  assert.equal(harmonyStreamScale(720, 1280), 1)
+  assert.equal(harmonyStreamScale(3120, 2080), 0.45)
+
+  const rpc = packUitestRpc(7, { api: 'ping' })
+  assert.ok(rpc.subarray(0, 28).toString('utf8') === '_uitestkit_rpc_message_head_')
+  assert.equal(rpc.readUInt32BE(28), 7)
+  assert.ok(rpc.subarray(rpc.length - 28).toString('utf8') === '_uitestkit_rpc_message_tail_')
+
+  // Pointer coordinates scale to physical screen dimensions (and swap on rotation)
+  const screen = { width: 1280, height: 2832 }
+  const down = { kind: 'pointer', phase: 'down', x: 0.5, y: 0.5, width: 640, height: 1416, at: 1000 }
+  assert.deepEqual(
+    harmonyRpcInput({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.5, width: 640, height: 1416, at: 1100 }, down, screen),
+    { api: 'Driver.click', args: [640, 1416] },
+  )
+  const landDown = { kind: 'pointer', phase: 'down', x: 0.5, y: 0.5, width: 1416, height: 640, at: 1000 }
+  assert.deepEqual(
+    harmonyRpcInput({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.5, width: 1416, height: 640, at: 1100 }, landDown, screen),
+    { api: 'Driver.click', args: [1416, 640] },
+  )
+  assert.deepEqual(harmonyRpcInput({ kind: 'key', key: 'Back' }), { api: 'Driver.pressBack', args: [] })
+  assert.deepEqual(harmonyRpcInput({ kind: 'key', key: 'Home' }), { api: 'Driver.triggerKey', args: [1] })
+})
+
+test('harmony session streams MJPEG frames and dispatches RPC input when uitest_agent is available',
+  { skip: process.platform === 'win32' }, async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mobile-harmony-stream-'))
+    const binary = join(directory, 'hdc')
+    const agentFile = join(directory, 'uitest_agent_1.2.6.so')
+    const log = join(directory, 'commands.jsonl')
+    const rpcCalls = []
+    const sampleJpeg = Buffer.from([
+      0xff, 0xd8, 0xff, 0xc0, 0x00, 0x0b, 0x08, 0x05, 0x88, 0x02, 0x80, 0x01, 0x01, 0x11, 0x00,
+      0xff, 0xda, 0x00, 0x04, 0x00, 0x00, 0x00, 0xff, 0xd9,
+    ])
+    await writeFile(agentFile, Buffer.from('fake-harmony-agent-binary'))
+
+    const agentServer = createTcpServer(socket => {
+      let buf = Buffer.alloc(0)
+      socket.on('data', chunk => {
+        buf = Buffer.concat([buf, chunk])
+        const head = Buffer.from('_uitestkit_rpc_message_head_')
+        const tail = Buffer.from('_uitestkit_rpc_message_tail_')
+        while (buf.length > 0) {
+          const tailIdx = buf.indexOf(tail)
+          if (tailIdx < 0) break
+          const body = JSON.parse(buf.subarray(head.length + 8, tailIdx).toString('utf8'))
+          buf = buf.subarray(tailIdx + tail.length)
+          rpcCalls.push(body)
+          if (body.method === 'Captures' && body.params.api === 'startCaptureScreen') {
+            socket.write(Buffer.concat([
+              Buffer.from('{"result":true,"pts":1}\n'),
+              sampleJpeg,
+              Buffer.from('\n'),
+              sampleJpeg,
+              Buffer.from('\n'),
+            ]))
+          } else if (body.method === 'Captures' && body.params.api === 'stopCaptureScreen') {
+            socket.write('{"result":true,"pts":2}\n')
+          } else if (body.params.api === 'Driver.create') {
+            socket.write('{"result":"Driver#0","pts":3}\n')
+          } else if (body.params.api === 'Driver.getDisplaySize') {
+            socket.write('{"result":{"displayId":0,"x":1280,"y":2832},"pts":4}\n')
+          } else {
+            socket.write('{"result":null,"pts":5}\n')
+          }
+        }
+      })
+    }).listen(0, '127.0.0.1')
+    await once(agentServer, 'listening')
+    const agentPort = agentServer.address().port
+
+    // Proxy server spawned by fake hdc fport forwards allocated local port -> agentPort.
+    const proxies = new Map()
+    const host = createMobileHost({ hdcPath: binary, harmonyAgentPath: agentFile, toolsDir: directory })
+    const relay = createServer((request, response) => {
+      void host.handler(request, response, { id: 'owner', principal: { kind: 'owner' } })
+    }).listen(0, '127.0.0.1')
+    await once(relay, 'listening')
+
+    try {
+      await writeFile(binary, `#!${process.execPath}\n` + `
+const { appendFileSync, createReadStream } = require('node:fs')
+const net = require('node:net')
+const args = process.argv.slice(2)
+appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n')
+if (args.join(' ') === 'list targets -v') {
+  console.log('127.0.0.1:5555\\tTCP\\tConnected\\tlocalhost')
+} else if (args[0] === '-t' && args[1] === '127.0.0.1:5555' && args[2] === 'shell') {
+  const cmd = args.slice(3).join(' ')
+  if (cmd.includes('const.product.model')) console.log('model=emulator\\nversion=7.0.0\\napi=26')
+  else if (cmd.includes('uname -m')) console.log('arch=aarch64\\nsize=25\\nsock=1\\ntcp8012=0')
+  else console.log('ok')
+} else if (args[0] === '-t' && args[1] === '127.0.0.1:5555' && args[2] === 'fport' && args[3] === 'rm') {
+  console.log('Remove forward ruler success')
+} else if (args[0] === '-t' && args[1] === '127.0.0.1:5555' && args[2] === 'fport') {
+  const port = Number(args[3].slice(4))
+  // Signal parent test harness via a tiny bridge server using detached child? Instead bind directly in detached process.
+  const { spawn } = require('node:child_process')
+  const child = spawn(process.execPath, ['-e', \`
+    const net = require('node:net')
+    const s = net.createServer(c => {
+      const up = net.createConnection(${agentPort}, '127.0.0.1')
+      c.pipe(up); up.pipe(c)
+      c.on('error', () => up.destroy()); up.on('error', () => c.destroy())
+    }).listen(\${port}, '127.0.0.1', () => process.stdout.write('READY'))
+    setTimeout(() => process.exit(0), 5000).unref()
+  \`], { detached: true, stdio: ['ignore', 'pipe', 'ignore'] })
+  child.stdout.once('data', () => { child.unref(); console.log('Forwardport result:OK'); process.exit(0) })
+} else {
+  process.exit(1)
+}
+`, { mode: 0o700 })
+
+      const base = 'http://127.0.0.1:' + relay.address().port + '/api/mobile-dev-preview'
+      const headers = { 'x-dsh-mobile-preview': '1', 'content-type': 'application/json' }
+      const opened = await fetch(base + '/sessions', {
+        method: 'POST', headers, body: JSON.stringify({ deviceId: 'harmony:127.0.0.1:5555' }),
+      })
+      assert.equal(opened.status, 201)
+      const session = await opened.json()
+      assert.equal(session.mode, 'harmony-stream')
+
+      // Read first streamed JPEG packet from /video
+      const videoAbort = new AbortController()
+      const videoRes = await fetch(base + `/sessions/${session.id}/video`, {
+        headers: { 'x-dsh-mobile-preview': '1' }, signal: videoAbort.signal,
+      })
+      assert.equal(videoRes.status, 200)
+      const reader = new ByteReader(videoRes.body)
+      const iter = harmonyStreamPackets(reader)
+      const first = await iter.next()
+      assert.equal(first.done, false)
+      assert.deepEqual(Buffer.from(first.value), sampleJpeg)
+
+      // Send pointer tap using scaled frame dims (640x1416) -> expects physical Driver.click(640, 1416)
+      assert.equal((await fetch(base + `/sessions/${session.id}/input`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ kind: 'pointer', phase: 'down', x: 0.5, y: 0.5, width: 640, height: 1416 }),
+      })).status, 200)
+      assert.equal((await fetch(base + `/sessions/${session.id}/input`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.5, width: 640, height: 1416 }),
+      })).status, 200)
+      assert.equal((await fetch(base + `/sessions/${session.id}/input`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ kind: 'key', key: 'Back' }),
+      })).status, 200)
+
+      videoAbort.abort()
+      await fetch(base + `/sessions/${session.id}`, { method: 'DELETE', headers: { 'x-dsh-mobile-preview': '1' } })
+
+      assert.ok(rpcCalls.some(c => c.params?.api === 'Driver.click' && c.params.args[0] === 640 && c.params.args[1] === 1416))
+      assert.ok(rpcCalls.some(c => c.params?.api === 'Driver.pressBack'))
+      const logged = (await readFile(log, 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+      assert.ok(logged.some(args => args.includes('fport') && args.includes('rm')))
+    } finally {
+      for (const p of proxies.values()) p.close()
+      await host.close()
+      await new Promise(resolve => relay.close(resolve))
+      await new Promise(resolve => agentServer.close(resolve))
+      await rm(directory, { recursive: true, force: true })
+    }
+  })

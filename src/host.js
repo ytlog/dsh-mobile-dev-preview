@@ -61,6 +61,7 @@ const getConfig = (config) => ({
   adbPath: config.adbPath || process.env.DSH_MOBILE_ADB,
   scrcpyServerPath: config.scrcpyServerPath || process.env.DSH_MOBILE_SCRCPY_SERVER,
   hdcPath: config.hdcPath || process.env.DSH_MOBILE_HDC,
+  harmonyAgentPath: config.harmonyAgentPath ?? process.env.DSH_MOBILE_HARMONY_AGENT,
   pymobiledevice3Path: config.pymobiledevice3Path || process.env.DSH_MOBILE_PMD3,
   pythonPath: config.pythonPath || process.env.DSH_MOBILE_PYTHON,
   goIosPath: config.goIosPath || process.env.DSH_MOBILE_GO_IOS,
