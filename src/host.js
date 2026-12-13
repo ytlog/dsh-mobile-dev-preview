@@ -4,7 +4,7 @@ import { pipeline } from 'node:stream/promises'
 import { androidDevices, startAndroid } from './android.js'
 import { deviceFiles, FILE_LIMIT, filePath } from './device-files.js'
 import { iphoneDevices, iphoneScreenshot, startIphone } from './ios.js'
-import { adbPath, goIosPath, iosTool } from './process.js'
+import { adbPath, goIosPath, hdcPath, iosTool } from './process.js'
 import { createSetup } from './setup.js'
 import { simulatorDevices, startSimulator } from './simulator.js'
 import { transcodeIphone } from './transcode.js'
@@ -59,6 +59,7 @@ export function validateInput(value) {
 const getConfig = (config) => ({
   adbPath: config.adbPath || process.env.DSH_MOBILE_ADB,
   scrcpyServerPath: config.scrcpyServerPath || process.env.DSH_MOBILE_SCRCPY_SERVER,
+  hdcPath: config.hdcPath || process.env.DSH_MOBILE_HDC,
   pymobiledevice3Path: config.pymobiledevice3Path || process.env.DSH_MOBILE_PMD3,
   pythonPath: config.pythonPath || process.env.DSH_MOBILE_PYTHON,
   goIosPath: config.goIosPath || process.env.DSH_MOBILE_GO_IOS,
@@ -86,7 +87,7 @@ export function createMobileHost(config = {}) {
       devices,
       errors: results.flatMap((result, index) => result.status === 'rejected'
         ? [(index === 0 ? 'Android' : 'iPhone') + ' · ' + (result.reason.message || result.reason).toString().slice(0, 250)] : []),
-      tools: { adb: !!adbPath(config), iphone: !!iosTool(config), goIos: !!goIosPath(config) },
+      tools: { adb: !!adbPath(config), iphone: !!iosTool(config), goIos: !!goIosPath(config), hdc: !!hdcPath(config) },
     }
   }
 
@@ -198,14 +199,18 @@ export function createMobileHost(config = {}) {
       return json(response, 403, { error: '设备预览仅接受经过认证的本机 Harness 请求。' })
     }
     try {
-      const parts = new URL(request.url || '/', 'http://127.0.0.1').pathname.slice(PREFIX.length).split('/').slice(1)
+      const url = new URL(request.url || '/', 'http://127.0.0.1')
+      const parts = url.pathname.slice(PREFIX.length).split('/').slice(1)
       const [resource, id, action] = parts
       const method = request.method
       if (resource === 'devices' && parts.length === 1 && method === 'GET') {
         return json(response, 200, await listDevices())
       }
       if (resource === 'setup' && parts.length === 1) {
-        if (method === 'GET') return json(response, 200, await setup.report())
+        if (method === 'GET') {
+          const harmonyTarget = url.searchParams.get('harmonyTarget') || undefined
+          return json(response, 200, await setup.report({ harmonyTarget }))
+        }
         if (method === 'POST') {
           const options = await body(request)
           return json(response, 200, await setup.run(options?.action ?? options?.platform, options?.deviceId))

@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process'
-import { accessSync, constants, statSync } from 'node:fs'
+import { accessSync, constants, readdirSync, statSync } from 'node:fs'
 import { delimiter, isAbsolute, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { promisify } from 'node:util'
@@ -52,6 +52,76 @@ export function goIosPath(config) {
 
 export function ffmpegPath(config) {
   return executable(config.ffmpegPath) || executable(managedPaths(config).ffmpeg) || executable('ffmpeg')
+}
+
+function hdcInSdk(root) {
+  if (!root) return undefined
+  for (const relative of [
+    ['default', 'openharmony', 'toolchains', 'hdc'],
+    ['openharmony', 'toolchains', 'hdc'],
+    ['toolchains', 'hdc'],
+    ['hdc'],
+  ]) {
+    const found = executable(join(root, ...relative))
+    if (found) return found
+  }
+  try {
+    const entries = readdirSync(root, { withFileTypes: true })
+      .filter(entry => entry.isDirectory())
+      .map(entry => entry.name)
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+    for (const entry of entries) {
+      const found = executable(join(root, entry, 'toolchains', 'hdc'))
+      if (found) return found
+    }
+  } catch {}
+}
+
+export function hdcPath(config = {}) {
+  const direct = executable(config.hdcPath) || executable('hdc') ||
+    executable(process.env.HDC_PATH) || (process.env.HDC_PATH && executable(join(process.env.HDC_PATH, 'hdc')))
+  if (direct) return direct
+  const home = homedir()
+  const roots = [
+    process.env.DEVECO_SDK_HOME,
+    process.env.OHOS_BASE_SDK_HOME,
+    process.env.OHOS_SDK_HOME,
+    process.env.HOS_SDK_HOME,
+  ]
+  if (process.platform === 'darwin') {
+    roots.push(
+      '/Applications/DevEco-Studio.app/Contents/sdk',
+      join(home, 'Applications', 'DevEco-Studio.app', 'Contents', 'sdk'),
+      join(home, 'Library', 'OpenHarmony', 'Sdk'),
+      join(home, 'Library', 'Huawei', 'Sdk', 'openharmony'),
+      join(home, 'Library', 'Huawei', 'Sdk', 'hmscore'),
+      join(home, 'command-line-tools', 'sdk'),
+    )
+  } else if (process.platform === 'win32') {
+    const local = process.env.LOCALAPPDATA || home
+    const programFiles = process.env.ProgramFiles || 'C:\\Program Files'
+    roots.push(
+      join(programFiles, 'Huawei', 'DevEco Studio', 'sdk'),
+      join(local, 'Huawei', 'DevEco Studio', 'sdk'),
+      join(local, 'OpenHarmony', 'Sdk'),
+      join(local, 'Huawei', 'Sdk', 'openharmony'),
+      join(local, 'Huawei', 'Sdk', 'hmscore'),
+    )
+  } else {
+    roots.push(
+      join(home, 'OpenHarmony', 'Sdk'),
+      join(home, 'Huawei', 'Sdk', 'openharmony'),
+      join(home, 'command-line-tools', 'sdk'),
+    )
+  }
+  for (const root of roots) {
+    const found = hdcInSdk(root)
+    if (found) return found
+  }
+  if (process.platform === 'darwin') {
+    return executable('/opt/homebrew/bin/hdc') || executable('/usr/local/bin/hdc')
+  }
+  if (process.platform !== 'win32') return executable('/usr/local/bin/hdc')
 }
 
 export function command(file, args, options = {}) {

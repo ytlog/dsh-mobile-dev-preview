@@ -15,6 +15,7 @@ import { hitLayout, parentElement, similarPixels } from '../src/client/layout.js
 import { createTranslator, displayDeviceName, displayFileRoot, en, localizeMessage, zh } from '../src/client/locales.js'
 import { androidButtons, iphoneButtons, shortcutKey } from '../src/device-commands.js'
 import { filePath } from '../src/device-files.js'
+import { parseHarmonyProbe, parseHdcHelp, parseHdcTargets, parseHdcVersion } from '../src/harmony.js'
 import { createMobileHost, validateInput } from '../src/host.js'
 import { ByteReader, coreDevicePackets, hevcConfigurationAnnexB, hevcSampleAnnexB } from '../src/packets.js'
 import { startWda, wdaTargets } from '../src/wda.js'
@@ -382,6 +383,142 @@ test('reconnecting replaces an old preview and stops renewing abandoned sessions
   assert.equal((await heartbeat(second, 'reopened-window')).status, 404)
   assert.equal((await open('third-window', false)).status, 201)
 })
+
+test('harmony parsers extract hdc version, capabilities, targets and device probe output', () => {
+  assert.equal(parseHdcVersion('Ver: 3.1.0e\n'), '3.1.0e')
+  assert.equal(parseHdcVersion(''), undefined)
+  assert.deepEqual(parseHdcHelp('fport ls\nfile recv remote local\nshell cmd\n'), {
+    fport: true, fileRecv: true, shell: true,
+  })
+  assert.deepEqual(parseHdcTargets('[Empty]\n'), [])
+  assert.deepEqual(parseHdcTargets([
+    'FMR0224001\tUSB\tConnected\tlocalhost',
+    '127.0.0.1:5555\tTCP\tUnauthorized\tlocalhost',
+    'OLD001\tUSB\tOffline\tlocalhost',
+  ].join('\n')), [
+    { serial: 'FMR0224001', transport: 'usb', state: 'device' },
+    { serial: '127.0.0.1:5555', transport: 'tcp', state: 'unauthorized' },
+    { serial: 'OLD001', transport: 'usb', state: 'offline' },
+  ])
+  assert.deepEqual(parseHarmonyProbe([
+    'model=ALN-AL00',
+    'version=HarmonyOS 5.0.0',
+    'api=12',
+    'snapshot=1',
+    'uitest=1',
+    'dumpLayout=1',
+    'uiInput=1',
+    'screenCap=1',
+    'files=/storage/media/100/local/files',
+  ].join('\n')), {
+    model: 'ALN-AL00',
+    osVersion: 'HarmonyOS 5.0.0',
+    apiVersion: 12,
+    snapshotDisplay: true,
+    screenCap: true,
+    uitest: true,
+    dumpLayout: true,
+    uiInput: true,
+    filesRoot: '/storage/media/100/local/files',
+  })
+  assert.deepEqual(parseHarmonyProbe('model=Get parameter "const.product.model" fail\napi=bad\nfiles=\n'), {
+    model: undefined,
+    osVersion: undefined,
+    apiVersion: undefined,
+    snapshotDisplay: false,
+    screenCap: false,
+    uitest: false,
+    dumpLayout: false,
+    uiInput: false,
+    filesRoot: undefined,
+  })
+})
+
+async function setupGetRequest(host, query = '') {
+  const request = Object.assign(Readable.from([]), {
+    socket: { remoteAddress: '127.0.0.1' },
+    headers: { 'x-dsh-mobile-preview': '1' },
+    url: '/api/mobile-dev-preview/setup' + query, method: 'GET',
+  })
+  let code, message
+  await host.handler(request, {
+    writeHead: status => { code = status },
+    end: result => { message = JSON.parse(result) },
+  }, { id: 'owner', principal: { kind: 'owner' } })
+  return { code, message }
+}
+
+test('setup reports HarmonyOS host and device underlying capabilities via hdc',
+  { skip: process.platform === 'win32' }, async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mobile-harmony-setup-'))
+    const binary = join(directory, 'hdc')
+    const host = createMobileHost({ hdcPath: binary, toolsDir: directory })
+    try {
+      await writeFile(binary, `#!${process.execPath}\n` + `
+const args = process.argv.slice(2)
+if (args[0] === '-v') {
+  console.log('Ver: 3.1.0e')
+} else if (args[0] === '-h') {
+  console.log('fport localnode remotenode\\nfile recv remote local\\nshell [COMMAND]')
+} else if (args.join(' ') === 'list targets -v') {
+  console.log('127.0.0.1:5555\\tTCP\\tUnauthorized\\tlocalhost')
+  console.log('FMR0224001\\tUSB\\tConnected\\tlocalhost')
+} else if (args[0] === '-t' && args[1] === 'FMR0224001' && args[2] === 'shell') {
+  console.log([
+    'model=HUAWEI Mate 60',
+    'version=HarmonyOS 5.0.0',
+    'api=12',
+    'snapshot=1',
+    'uitest=1',
+    'dumpLayout=1',
+    'uiInput=1',
+    'screenCap=0',
+    'files=/storage/media/100/local/files',
+  ].join('\\n'))
+} else {
+  process.exit(1)
+}
+`, { mode: 0o700 })
+
+      const first = await setupGetRequest(host)
+      assert.equal(first.code, 200)
+      assert.equal(first.message.harmony.hdc, 'existing')
+      assert.equal(first.message.harmony.version, '3.1.0e')
+      assert.equal(first.message.harmony.fport, 'existing')
+      assert.equal(first.message.harmony.device, 'existing')
+      assert.equal(first.message.harmony.target.serial, 'FMR0224001')
+      assert.equal(first.message.harmony.target.model, 'HUAWEI Mate 60')
+      assert.equal(first.message.harmony.target.apiVersion, 12)
+      assert.deepEqual(first.message.harmony.capabilities, {
+        snapshot: 'existing',
+        uiInput: 'existing',
+        dumpLayout: 'existing',
+        files: 'existing',
+      })
+      assert.deepEqual(first.message.harmony.details, {
+        snapshotMethod: 'snapshot_display',
+        filesRoot: '/storage/media/100/local/files',
+      })
+
+      const unauthorized = await setupGetRequest(host, '?harmonyTarget=127.0.0.1:5555')
+      assert.equal(unauthorized.code, 200)
+      assert.equal(unauthorized.message.harmony.device, 'unauthorized')
+      assert.equal(unauthorized.message.harmony.target.serial, '127.0.0.1:5555')
+      assert.deepEqual(unauthorized.message.harmony.capabilities, {
+        snapshot: 'pending',
+        uiInput: 'pending',
+        dumpLayout: 'pending',
+        files: 'pending',
+      })
+
+      const unknown = await setupGetRequest(host, '?harmonyTarget=not-a-device')
+      assert.equal(unknown.code, 200)
+      assert.equal(unknown.message.harmony.target.serial, 'FMR0224001')
+    } finally {
+      await host.close()
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
 
 test('client locales keep zh and en keys aligned and localize host strings', () => {
   assert.deepEqual(Object.keys(en).sort(), Object.keys(zh).sort())

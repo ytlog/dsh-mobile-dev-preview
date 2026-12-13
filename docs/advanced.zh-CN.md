@@ -76,6 +76,7 @@ pymobiledevice3 developer core-device display serve-web --bind 127.0.0.1
 | --- | --- |
 | `DSH_MOBILE_ADB` | adb 可执行文件 |
 | `DSH_MOBILE_SCRCPY_SERVER` | scrcpy 5.0.1 服务端文件 |
+| `DSH_MOBILE_HDC` | HarmonyOS `hdc` 可执行文件 |
 | `DSH_MOBILE_PMD3` | pymobiledevice3 CLI 可执行文件 |
 | `DSH_MOBILE_PYTHON` | 已安装 pymobiledevice3 的 Python 解释器 |
 | `DSH_MOBILE_GO_IOS` | go-ios 的 `ios` 可执行文件 |

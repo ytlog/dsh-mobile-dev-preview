@@ -10,6 +10,7 @@ const LINKS = {
   ios: 'https://doronz88.github.io/pymobiledevice3/latest/',
   goIos: 'https://github.com/danielpaulus/go-ios/releases',
   ffmpeg: 'https://ffmpeg.org/download.html',
+  harmony: 'https://developer.huawei.com/consumer/cn/download/',
 }
 
 const actionProgress = {
@@ -28,23 +29,45 @@ function Guide({ name, children }) {
 
 function Requirement({ name, status, action, t }) {
   const ready = status === 'managed' || status === 'existing'
+  const idle = status === 'optional' || status === 'pending'
   return <li><span>{name}</span><span className="mdp-setup-state">
-    <StateDot size={6} state={ready ? 'done' : status === 'optional' ? 'idle' : 'warning'} />
+    <StateDot size={6} state={ready ? 'done' : idle ? 'idle' : 'warning'} />
     {t('setup.status.' + status)}
     {action}
   </span></li>
+}
+
+function harmonyDeviceSummary(harmony, t) {
+  const target = harmony?.target
+  if (!target) return ''
+  const device = [
+    target.model || target.serial,
+    target.apiVersion ? 'API ' + target.apiVersion : target.osVersion,
+  ].filter(Boolean).join(' · ')
+  const parts = [t('setup.harmonyDetected', { device })]
+  if (harmony.details?.filesRoot) {
+    parts.push(t('setup.harmonyFilesPath', { path: harmony.details.filesRoot }))
+  }
+  return parts.join(' · ')
 }
 
 export function SetupPanel({ report, checking, running, error, notice, onCheck, onAction, onClose,
   initialTab, androidReady, phones, selectedId, t = defaultT }) {
   const [kind, setKind] = useState(initialTab)
   const [phoneChoice, setPhoneChoice] = useState('')
+  const [harmonyChoice, setHarmonyChoice] = useState('')
   const android = kind === 'android'
+  const ios = kind === 'ios'
+  const harmony = kind === 'harmony'
   const windows = report?.platform === 'win32'
   const job = running || report?.installing
   const busy = checking || !!job
   const phone = phones.find(entry => entry.id === phoneChoice) ||
     phones.find(entry => entry.id === selectedId) || (phones.length === 1 ? phones[0] : undefined)
+  const harmonyReport = report?.harmony
+  const harmonyTargets = harmonyReport?.targets || []
+  const selectedHarmony = harmonyTargets.find(entry => entry.serial === harmonyChoice)?.serial
+    || harmonyReport?.target?.serial || ''
 
   function installOption(action, available, status) {
     if (available) return <Button size="sm" disabled={busy} onClick={() => onAction(action)}>
@@ -53,22 +76,27 @@ export function SetupPanel({ report, checking, running, error, notice, onCheck, 
     if (status === 'optional' || status === 'outdated') return <Guide name={action}>{t('setup.download')}</Guide>
   }
 
+  function recheck(target = selectedHarmony) {
+    onCheck(target ? { harmonyTarget: target } : undefined)
+  }
+
   return <section className="mdp-setup" aria-label={t('setup.title')}>
     <div className="mdp-setup-header">
       <h3>{t('setup.title')}</h3>
-      <Button size="sm" variant="ghost" disabled={busy} onClick={onCheck}>{t('setup.recheck')}</Button>
+      <Button size="sm" variant="ghost" disabled={busy} onClick={() => recheck()}>{t('setup.recheck')}</Button>
       <Button size="sm" className="mdp-icon-button" aria-label={t('setup.close')}
         icon={<CloseIcon size={14} />} onClick={onClose} />
     </div>
     <div className="mdp-setup-tabs" role="group" aria-label={t('setup.platformAria')}>
       <Button size="sm" aria-pressed={android} onClick={() => setKind('android')}>Android</Button>
-      <Button size="sm" aria-pressed={!android} onClick={() => setKind('ios')}>iPhone</Button>
+      <Button size="sm" aria-pressed={ios} onClick={() => setKind('ios')}>iPhone</Button>
+      <Button size="sm" aria-pressed={harmony} onClick={() => setKind('harmony')}>{t('setup.harmonyTab')}</Button>
     </div>
     {job && <p className="mdp-setup-progress" role="status"><StateDot state="ongoing" size={12} />
       {t(actionProgress[job] || 'setup.checking')}
     </p>}
     {error && <p className="mdp-setup-error" role="alert">{localizeMessage(error, t)}</p>}
-    {notice && !android && <p className="mdp-setup-progress" role="status"><StateDot state="done" size={8} />{notice}</p>}
+    {notice && ios && <p className="mdp-setup-progress" role="status"><StateDot state="done" size={8} />{notice}</p>}
     {!report ? !error && <p className="mdp-status" role="status">{t('setup.checking')}</p> : android ? <>
       <ul className="mdp-setup-checks">
         <Requirement name="Android SDK Platform-Tools" status={report.android.adb} t={t}
@@ -86,7 +114,7 @@ export function SetupPanel({ report, checking, running, error, notice, onCheck, 
       </div>
       {!androidReady && <p className="mdp-status">{t('setup.androidUsb')}</p>}
       {windows && !androidReady && <Guide name="drivers">{t('setup.oemDrivers')}</Guide>}
-    </> : <>
+    </> : ios ? <>
       <ul className="mdp-setup-checks">
         <Requirement name={t('setup.iosTools')} status={report.ios.tool} t={t}
           action={!report.ios.canInstall && report.ios.tool !== 'managed' && report.ios.tool !== 'existing'
@@ -119,6 +147,42 @@ export function SetupPanel({ report, checking, running, error, notice, onCheck, 
         <Requirement name={t('setup.ffmpeg')} status={report.ios.ffmpeg} t={t}
           action={installOption('ffmpeg', report.ios.canInstallFfmpeg, report.ios.ffmpeg)} />
       </ul>
-    </>}
+    </> : harmonyReport ? <>
+      {harmonyTargets.length > 1 && <div className="mdp-setup-actions">
+        <select aria-label={t('setup.chooseHarmony')} value={selectedHarmony}
+          disabled={busy} onChange={event => {
+            const next = event.target.value
+            setHarmonyChoice(next)
+            recheck(next)
+          }}>
+          {harmonyTargets.map(entry => <option value={entry.serial} key={entry.serial}>
+            {entry.serial}{entry.transport ? ' · ' + entry.transport.toUpperCase() : ''}
+          </option>)}
+        </select>
+      </div>}
+      <ul className="mdp-setup-checks">
+        <Requirement
+          name={harmonyReport.version ? `${t('setup.harmonyHdc')} (${harmonyReport.version})` : t('setup.harmonyHdc')}
+          status={harmonyReport.hdc} t={t}
+          action={harmonyReport.hdc === 'missing' ? <Guide name="harmony">{t('setup.download')}</Guide> : null} />
+        <Requirement name={t('setup.harmonyDevice')} status={harmonyReport.device} t={t} />
+        <Requirement
+          name={harmonyReport.details?.snapshotMethod
+            ? t('setup.harmonySnapshotMethod', { method: harmonyReport.details.snapshotMethod })
+            : t('setup.harmonySnapshot')}
+          status={harmonyReport.capabilities.snapshot} t={t} />
+        <Requirement name={t('setup.harmonyUiInput')} status={harmonyReport.capabilities.uiInput} t={t} />
+        <Requirement name={t('setup.harmonyDumpLayout')} status={harmonyReport.capabilities.dumpLayout} t={t} />
+        <Requirement name={t('setup.harmonyFiles')} status={harmonyReport.capabilities.files} t={t} />
+        <Requirement name={t('setup.harmonyFport')} status={harmonyReport.fport} t={t} />
+      </ul>
+      <p className="mdp-status">
+        {harmonyReport.hdc === 'missing' ? t('setup.harmonyMissingHdc')
+          : harmonyReport.device === 'unauthorized' ? t('setup.harmonyUnauthorized')
+          : harmonyReport.device === 'offline' ? t('setup.harmonyOffline')
+          : harmonyReport.device === 'pending' ? t('setup.harmonyConnectDevice')
+          : harmonyDeviceSummary(harmonyReport, t)}
+      </p>
+    </> : null}
   </section>
 }

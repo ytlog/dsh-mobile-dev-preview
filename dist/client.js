@@ -407,10 +407,30 @@ var zh = {
   "setup.status.outdated": "\u9700\u8981\u66F4\u65B0",
   "setup.status.missing": "\u672A\u5B89\u88C5",
   "setup.status.optional": "\u53EF\u9009",
+  "setup.status.pending": "\u5F85\u8FDE\u63A5\u8BBE\u5907",
+  "setup.status.unavailable": "\u4E0D\u652F\u6301",
+  "setup.status.unauthorized": "\u5F85\u6388\u6743",
+  "setup.status.offline": "\u79BB\u7EBF",
   "setup.scrcpyServer": "scrcpy \u670D\u52A1\u7AEF",
   "setup.iosTools": "iPhone \u9884\u89C8\u5DE5\u5177",
   "setup.goIos": "go-ios\uFF08\u65E7\u7248 iPhone \u622A\u56FE\uFF09",
   "setup.ffmpeg": "FFmpeg\uFF08H.264 \u517C\u5BB9\uFF09",
+  "setup.harmonyTab": "\u9E3F\u8499",
+  "setup.harmonyHdc": "HarmonyOS HDC",
+  "setup.harmonyDevice": "\u8BBE\u5907\u8FDE\u63A5",
+  "setup.harmonySnapshot": "\u753B\u9762\u622A\u5C4F\uFF08snapshot_display\uFF09",
+  "setup.harmonySnapshotMethod": "\u753B\u9762\u622A\u5C4F\uFF08{method}\uFF09",
+  "setup.harmonyUiInput": "\u89E6\u63A7\u4E0E\u6309\u952E\uFF08uitest uiInput\uFF09",
+  "setup.harmonyDumpLayout": "\u63A7\u4EF6\u6811\u5438\u9644\uFF08uitest dumpLayout\uFF09",
+  "setup.harmonyFiles": "\u6587\u4EF6\u8BFB\u53D6\uFF08hdc file recv\uFF09",
+  "setup.harmonyFport": "\u7AEF\u53E3\u8F6C\u53D1\uFF08hdc fport\uFF09",
+  "setup.chooseHarmony": "\u9009\u62E9\u9E3F\u8499\u8BBE\u5907",
+  "setup.harmonyMissingHdc": "\u8BF7\u5B89\u88C5 DevEco Studio \u6216 Command Line Tools\uFF0C\u6216\u901A\u8FC7 DSH_MOBILE_HDC \u6307\u5B9A hdc \u8DEF\u5F84\u3002",
+  "setup.harmonyConnectDevice": "\u7528 USB \u8FDE\u63A5\u5DF2\u5F00\u542F\u5F00\u53D1\u8005\u6A21\u5F0F\u7684\u9E3F\u8499\u8BBE\u5907\uFF0C\u6216\u542F\u52A8 DevEco Studio \u6A21\u62DF\u5668\u540E\u70B9\u51FB\u300C\u91CD\u65B0\u68C0\u67E5\u300D\u3002",
+  "setup.harmonyUnauthorized": "\u8BF7\u89E3\u9501\u9E3F\u8499\u8BBE\u5907\u5E76\u5728\u5C4F\u5E55\u4E0A\u70B9\u51FB\u300C\u5141\u8BB8 USB \u8C03\u8BD5\u300D\u3002",
+  "setup.harmonyOffline": "\u9E3F\u8499\u8BBE\u5907\u79BB\u7EBF\uFF0C\u8BF7\u91CD\u65B0\u63D2\u62D4\u6570\u636E\u7EBF\u6216\u91CD\u542F\u6A21\u62DF\u5668\u540E\u70B9\u51FB\u300C\u91CD\u65B0\u68C0\u67E5\u300D\u3002",
+  "setup.harmonyDetected": "\u5DF2\u68C0\u6D4B\u8BBE\u5907\uFF1A{device}",
+  "setup.harmonyFilesPath": "\u6587\u4EF6\u76EE\u5F55\uFF1A{path}",
   "setup.installAndroid": "\u5B89\u88C5 Android \u5DE5\u5177",
   "setup.installIos": "\u5B89\u88C5 iPhone \u5DE5\u5177",
   "setup.installGoIos": "\u5B89\u88C5 go-ios",
@@ -583,10 +603,30 @@ var en = {
   "setup.status.outdated": "Update needed",
   "setup.status.missing": "Missing",
   "setup.status.optional": "Optional",
+  "setup.status.pending": "Connect device",
+  "setup.status.unavailable": "Unavailable",
+  "setup.status.unauthorized": "Unauthorized",
+  "setup.status.offline": "Offline",
   "setup.scrcpyServer": "scrcpy server",
   "setup.iosTools": "iPhone preview tools",
   "setup.goIos": "go-ios (older iPhone screenshots)",
   "setup.ffmpeg": "FFmpeg (H.264 fallback)",
+  "setup.harmonyTab": "HarmonyOS",
+  "setup.harmonyHdc": "HarmonyOS HDC",
+  "setup.harmonyDevice": "Device connection",
+  "setup.harmonySnapshot": "Screen capture (snapshot_display)",
+  "setup.harmonySnapshotMethod": "Screen capture ({method})",
+  "setup.harmonyUiInput": "Touch & keys (uitest uiInput)",
+  "setup.harmonyDumpLayout": "UI layout tree (uitest dumpLayout)",
+  "setup.harmonyFiles": "File access (hdc file recv)",
+  "setup.harmonyFport": "Port forwarding (hdc fport)",
+  "setup.chooseHarmony": "Select HarmonyOS device",
+  "setup.harmonyMissingHdc": "Install DevEco Studio or Command Line Tools, or set DSH_MOBILE_HDC to your hdc executable.",
+  "setup.harmonyConnectDevice": "Connect a HarmonyOS device with Developer Mode enabled over USB, or start a DevEco Studio Emulator, then click Recheck.",
+  "setup.harmonyUnauthorized": "Unlock the HarmonyOS device and tap Allow USB debugging.",
+  "setup.harmonyOffline": "The HarmonyOS device is offline. Reconnect the cable or restart the emulator, then click Recheck.",
+  "setup.harmonyDetected": "Detected device: {device}",
+  "setup.harmonyFilesPath": "Files root: {path}",
   "setup.installAndroid": "Install Android tools",
   "setup.installIos": "Install iPhone tools",
   "setup.installGoIos": "Install go-ios",
@@ -1406,7 +1446,8 @@ var LINKS = {
   drivers: "https://developer.android.com/studio/run/oem-usb",
   ios: "https://doronz88.github.io/pymobiledevice3/latest/",
   goIos: "https://github.com/danielpaulus/go-ios/releases",
-  ffmpeg: "https://ffmpeg.org/download.html"
+  ffmpeg: "https://ffmpeg.org/download.html",
+  harmony: "https://developer.huawei.com/consumer/cn/download/"
 };
 var actionProgress = {
   android: "setup.installingAndroid",
@@ -1422,7 +1463,21 @@ function Guide({ name: name2, children }) {
 }
 function Requirement({ name: name2, status, action, t }) {
   const ready = status === "managed" || status === "existing";
-  return /* @__PURE__ */ import_react6.default.createElement("li", null, /* @__PURE__ */ import_react6.default.createElement("span", null, name2), /* @__PURE__ */ import_react6.default.createElement("span", { className: "mdp-setup-state" }, /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.StateDot, { size: 6, state: ready ? "done" : status === "optional" ? "idle" : "warning" }), t("setup.status." + status), action));
+  const idle = status === "optional" || status === "pending";
+  return /* @__PURE__ */ import_react6.default.createElement("li", null, /* @__PURE__ */ import_react6.default.createElement("span", null, name2), /* @__PURE__ */ import_react6.default.createElement("span", { className: "mdp-setup-state" }, /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.StateDot, { size: 6, state: ready ? "done" : idle ? "idle" : "warning" }), t("setup.status." + status), action));
+}
+function harmonyDeviceSummary(harmony, t) {
+  const target = harmony?.target;
+  if (!target) return "";
+  const device = [
+    target.model || target.serial,
+    target.apiVersion ? "API " + target.apiVersion : target.osVersion
+  ].filter(Boolean).join(" \xB7 ");
+  const parts = [t("setup.harmonyDetected", { device })];
+  if (harmony.details?.filesRoot) {
+    parts.push(t("setup.harmonyFilesPath", { path: harmony.details.filesRoot }));
+  }
+  return parts.join(" \xB7 ");
 }
 function SetupPanel({
   report,
@@ -1441,16 +1496,25 @@ function SetupPanel({
 }) {
   const [kind, setKind] = (0, import_react6.useState)(initialTab);
   const [phoneChoice, setPhoneChoice] = (0, import_react6.useState)("");
+  const [harmonyChoice, setHarmonyChoice] = (0, import_react6.useState)("");
   const android = kind === "android";
+  const ios = kind === "ios";
+  const harmony = kind === "harmony";
   const windows = report?.platform === "win32";
   const job = running || report?.installing;
   const busy = checking || !!job;
   const phone = phones.find((entry) => entry.id === phoneChoice) || phones.find((entry) => entry.id === selectedId) || (phones.length === 1 ? phones[0] : void 0);
+  const harmonyReport = report?.harmony;
+  const harmonyTargets = harmonyReport?.targets || [];
+  const selectedHarmony = harmonyTargets.find((entry) => entry.serial === harmonyChoice)?.serial || harmonyReport?.target?.serial || "";
   function installOption(action, available, status) {
     if (available) return /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", disabled: busy, onClick: () => onAction(action) }, t(action === "goIos" ? "setup.installGoIos" : "setup.installFfmpeg"));
     if (status === "optional" || status === "outdated") return /* @__PURE__ */ import_react6.default.createElement(Guide, { name: action }, t("setup.download"));
   }
-  return /* @__PURE__ */ import_react6.default.createElement("section", { className: "mdp-setup", "aria-label": t("setup.title") }, /* @__PURE__ */ import_react6.default.createElement("div", { className: "mdp-setup-header" }, /* @__PURE__ */ import_react6.default.createElement("h3", null, t("setup.title")), /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", variant: "ghost", disabled: busy, onClick: onCheck }, t("setup.recheck")), /* @__PURE__ */ import_react6.default.createElement(
+  function recheck(target = selectedHarmony) {
+    onCheck(target ? { harmonyTarget: target } : void 0);
+  }
+  return /* @__PURE__ */ import_react6.default.createElement("section", { className: "mdp-setup", "aria-label": t("setup.title") }, /* @__PURE__ */ import_react6.default.createElement("div", { className: "mdp-setup-header" }, /* @__PURE__ */ import_react6.default.createElement("h3", null, t("setup.title")), /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", variant: "ghost", disabled: busy, onClick: () => recheck() }, t("setup.recheck")), /* @__PURE__ */ import_react6.default.createElement(
     import_dsh_client_ui_primitives4.Button,
     {
       size: "sm",
@@ -1459,7 +1523,7 @@ function SetupPanel({
       icon: /* @__PURE__ */ import_react6.default.createElement(CloseIcon, { size: 14 }),
       onClick: onClose
     }
-  )), /* @__PURE__ */ import_react6.default.createElement("div", { className: "mdp-setup-tabs", role: "group", "aria-label": t("setup.platformAria") }, /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", "aria-pressed": android, onClick: () => setKind("android") }, "Android"), /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", "aria-pressed": !android, onClick: () => setKind("ios") }, "iPhone")), job && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-setup-progress", role: "status" }, /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.StateDot, { state: "ongoing", size: 12 }), t(actionProgress[job] || "setup.checking")), error && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-setup-error", role: "alert" }, localizeMessage(error, t)), notice && !android && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-setup-progress", role: "status" }, /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.StateDot, { state: "done", size: 8 }), notice), !report ? !error && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-status", role: "status" }, t("setup.checking")) : android ? /* @__PURE__ */ import_react6.default.createElement(import_react6.default.Fragment, null, /* @__PURE__ */ import_react6.default.createElement("ul", { className: "mdp-setup-checks" }, /* @__PURE__ */ import_react6.default.createElement(
+  )), /* @__PURE__ */ import_react6.default.createElement("div", { className: "mdp-setup-tabs", role: "group", "aria-label": t("setup.platformAria") }, /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", "aria-pressed": android, onClick: () => setKind("android") }, "Android"), /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", "aria-pressed": ios, onClick: () => setKind("ios") }, "iPhone"), /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", "aria-pressed": harmony, onClick: () => setKind("harmony") }, t("setup.harmonyTab"))), job && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-setup-progress", role: "status" }, /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.StateDot, { state: "ongoing", size: 12 }), t(actionProgress[job] || "setup.checking")), error && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-setup-error", role: "alert" }, localizeMessage(error, t)), notice && ios && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-setup-progress", role: "status" }, /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.StateDot, { state: "done", size: 8 }), notice), !report ? !error && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-status", role: "status" }, t("setup.checking")) : android ? /* @__PURE__ */ import_react6.default.createElement(import_react6.default.Fragment, null, /* @__PURE__ */ import_react6.default.createElement("ul", { className: "mdp-setup-checks" }, /* @__PURE__ */ import_react6.default.createElement(
     Requirement,
     {
       name: "Android SDK Platform-Tools",
@@ -1475,7 +1539,7 @@ function SetupPanel({
       t,
       action: !report.android.canInstall && report.android.scrcpy === "missing" ? /* @__PURE__ */ import_react6.default.createElement(Guide, { name: "scrcpy" }, t("setup.download")) : null
     }
-  )), /* @__PURE__ */ import_react6.default.createElement("div", { className: "mdp-setup-actions" }, report.android.canInstall && /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", variant: "primary", disabled: busy, onClick: () => onAction("android") }, t("setup.installAndroid")), windows && !androidReady && /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", disabled: busy, onClick: () => onAction("androidDrivers") }, t("setup.openDrivers"))), !androidReady && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-status" }, t("setup.androidUsb")), windows && !androidReady && /* @__PURE__ */ import_react6.default.createElement(Guide, { name: "drivers" }, t("setup.oemDrivers"))) : /* @__PURE__ */ import_react6.default.createElement(import_react6.default.Fragment, null, /* @__PURE__ */ import_react6.default.createElement("ul", { className: "mdp-setup-checks" }, /* @__PURE__ */ import_react6.default.createElement(
+  )), /* @__PURE__ */ import_react6.default.createElement("div", { className: "mdp-setup-actions" }, report.android.canInstall && /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", variant: "primary", disabled: busy, onClick: () => onAction("android") }, t("setup.installAndroid")), windows && !androidReady && /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", disabled: busy, onClick: () => onAction("androidDrivers") }, t("setup.openDrivers"))), !androidReady && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-status" }, t("setup.androidUsb")), windows && !androidReady && /* @__PURE__ */ import_react6.default.createElement(Guide, { name: "drivers" }, t("setup.oemDrivers"))) : ios ? /* @__PURE__ */ import_react6.default.createElement(import_react6.default.Fragment, null, /* @__PURE__ */ import_react6.default.createElement("ul", { className: "mdp-setup-checks" }, /* @__PURE__ */ import_react6.default.createElement(
     Requirement,
     {
       name: t("setup.iosTools"),
@@ -1509,7 +1573,35 @@ function SetupPanel({
       t,
       action: installOption("ffmpeg", report.ios.canInstallFfmpeg, report.ios.ffmpeg)
     }
-  ))));
+  ))) : harmonyReport ? /* @__PURE__ */ import_react6.default.createElement(import_react6.default.Fragment, null, harmonyTargets.length > 1 && /* @__PURE__ */ import_react6.default.createElement("div", { className: "mdp-setup-actions" }, /* @__PURE__ */ import_react6.default.createElement(
+    "select",
+    {
+      "aria-label": t("setup.chooseHarmony"),
+      value: selectedHarmony,
+      disabled: busy,
+      onChange: (event) => {
+        const next = event.target.value;
+        setHarmonyChoice(next);
+        recheck(next);
+      }
+    },
+    harmonyTargets.map((entry) => /* @__PURE__ */ import_react6.default.createElement("option", { value: entry.serial, key: entry.serial }, entry.serial, entry.transport ? " \xB7 " + entry.transport.toUpperCase() : ""))
+  )), /* @__PURE__ */ import_react6.default.createElement("ul", { className: "mdp-setup-checks" }, /* @__PURE__ */ import_react6.default.createElement(
+    Requirement,
+    {
+      name: harmonyReport.version ? `${t("setup.harmonyHdc")} (${harmonyReport.version})` : t("setup.harmonyHdc"),
+      status: harmonyReport.hdc,
+      t,
+      action: harmonyReport.hdc === "missing" ? /* @__PURE__ */ import_react6.default.createElement(Guide, { name: "harmony" }, t("setup.download")) : null
+    }
+  ), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.harmonyDevice"), status: harmonyReport.device, t }), /* @__PURE__ */ import_react6.default.createElement(
+    Requirement,
+    {
+      name: harmonyReport.details?.snapshotMethod ? t("setup.harmonySnapshotMethod", { method: harmonyReport.details.snapshotMethod }) : t("setup.harmonySnapshot"),
+      status: harmonyReport.capabilities.snapshot,
+      t
+    }
+  ), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.harmonyUiInput"), status: harmonyReport.capabilities.uiInput, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.harmonyDumpLayout"), status: harmonyReport.capabilities.dumpLayout, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.harmonyFiles"), status: harmonyReport.capabilities.files, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.harmonyFport"), status: harmonyReport.fport, t })), /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-status" }, harmonyReport.hdc === "missing" ? t("setup.harmonyMissingHdc") : harmonyReport.device === "unauthorized" ? t("setup.harmonyUnauthorized") : harmonyReport.device === "offline" ? t("setup.harmonyOffline") : harmonyReport.device === "pending" ? t("setup.harmonyConnectDevice") : harmonyDeviceSummary(harmonyReport, t))) : null);
 }
 
 // src/client/style.js
@@ -2662,10 +2754,11 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       if (!signal?.aborted) setError(failure.message);
     }
   }
-  async function checkEnvironment(signal, showWhenNeeded = false) {
+  async function checkEnvironment(signal, showWhenNeeded = false, options = {}) {
     setSetupChecking(true);
     try {
-      const report = await json("/setup", { signal }, tRef.current);
+      const query = options?.harmonyTarget ? "?harmonyTarget=" + encodeURIComponent(options.harmonyTarget) : "";
+      const report = await json("/setup" + query, { signal }, tRef.current);
       if (signal?.aborted) return;
       setEnvironment(report);
       if (showWhenNeeded && (report.android?.adb === "missing" || report.android?.scrcpy === "missing")) {
@@ -3372,10 +3465,10 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       phones: inventory.devices.filter((device) => device.platform === "ios" && device.usb),
       selectedId: selected?.id,
       initialTab: selected?.platform === "ios" ? "ios" : "android",
-      onCheck: () => {
+      onCheck: (options) => {
         setSetupError("");
         setSetupNotice("");
-        void checkEnvironment();
+        void checkEnvironment(void 0, false, options);
         void refresh();
       },
       onAction: runEnvironmentAction,

@@ -76,6 +76,7 @@ Set overrides in the environment of the process that launches Harness, then rest
 | --- | --- |
 | `DSH_MOBILE_ADB` | Android Debug Bridge executable |
 | `DSH_MOBILE_SCRCPY_SERVER` | scrcpy 5.0.1 server file |
+| `DSH_MOBILE_HDC` | HarmonyOS `hdc` executable |
 | `DSH_MOBILE_PMD3` | pymobiledevice3 CLI executable |
 | `DSH_MOBILE_PYTHON` | Python interpreter with pymobiledevice3 installed |
 | `DSH_MOBILE_GO_IOS` | go-ios `ios` executable |

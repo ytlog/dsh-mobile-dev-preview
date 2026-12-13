@@ -269,10 +269,11 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     }
   }
 
-  async function checkEnvironment(signal, showWhenNeeded = false) {
+  async function checkEnvironment(signal, showWhenNeeded = false, options = {}) {
     setSetupChecking(true)
     try {
-      const report = await json('/setup', { signal }, tRef.current)
+      const query = options?.harmonyTarget ? '?harmonyTarget=' + encodeURIComponent(options.harmonyTarget) : ''
+      const report = await json('/setup' + query, { signal }, tRef.current)
       if (signal?.aborted) return
       setEnvironment(report)
       if (showWhenNeeded && (report.android?.adb === 'missing' || report.android?.scrcpy === 'missing')) {
@@ -941,7 +942,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       androidReady={inventory.devices.some(device => device.platform === 'android' && device.state === 'device')}
       phones={inventory.devices.filter(device => device.platform === 'ios' && device.usb)} selectedId={selected?.id}
       initialTab={selected?.platform === 'ios' ? 'ios' : 'android'}
-      onCheck={() => { setSetupError(''); setSetupNotice(''); void checkEnvironment(); void refresh() }}
+      onCheck={(options) => { setSetupError(''); setSetupNotice(''); void checkEnvironment(undefined, false, options); void refresh() }}
       onAction={runEnvironmentAction} onClose={() => setSetupOpen(false)} />}
     {filesOpen && tab.visible && <DeviceFiles key={'files:' + connected.id} session={connected} load={(path, data, options) => post(path, data, options, tRef.current)} request={request} t={t}
       onClose={() => setFileSession(null)} />}

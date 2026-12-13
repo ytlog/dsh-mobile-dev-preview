@@ -6,6 +6,7 @@ import { basename, join } from 'node:path'
 import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { scrcpyServer } from './android.js'
+import { harmonyCapabilities } from './harmony.js'
 import { iphoneDevices } from './ios.js'
 import { adbPath, command, executable, ffmpegPath, goIosPath, iosTool } from './process.js'
 import { setupAssets } from './setup-assets.js'
@@ -315,7 +316,7 @@ export function createSetup(config) {
     appleDevices: signal => openWindowsPage('appleDevices', signal),
   }
 
-  async function report() {
+  async function report(options = {}) {
     const adb = adbPath(config)
     const scrcpy = scrcpyServer(config)
     const tool = iosTool(config)
@@ -323,8 +324,11 @@ export function createSetup(config) {
     const unpack = archiveTool()
     const goIos = goIosPath(config)
     const ffmpeg = ffmpegPath(config)
-    const [version, h264, python] = await Promise.all([
-      iosVersion(tool), hasLibx264(ffmpeg), uv || (ASSETS.uv && unpack) ? undefined : findPython(config),
+    const [version, h264, python, harmony] = await Promise.all([
+      iosVersion(tool),
+      hasLibx264(ffmpeg),
+      uv || (ASSETS.uv && unpack) ? undefined : findPython(config),
+      harmonyCapabilities(config, { target: options.harmonyTarget }),
     ])
     const iosReady = recentEnough(version)
     return {
@@ -345,6 +349,7 @@ export function createSetup(config) {
         canInstallGoIos: !goIos && !!(ASSETS.goIos && unpack),
         canInstallFfmpeg: !h264 && !executable(config.ffmpegPath) && !!(ASSETS.ffmpeg && unpack),
       },
+      harmony,
     }
   }
 
