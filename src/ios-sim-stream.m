@@ -25,6 +25,7 @@ static BOOL g_wroteMagic = NO;
 static uint64_t g_startNs = 0;
 static uint64_t g_lastEncodeNs = 0;
 static BOOL g_pendingFlush = NO;
+static uint64_t g_trailGen = 0;
 static volatile sig_atomic_t g_stopping = 0;
 
 static void putBE32(uint8_t *dst, uint32_t v) {
@@ -182,15 +183,16 @@ static void ensureEncoder(int w, int h) {
   }
   VTSessionSetProperty(g_vt, kVTCompressionPropertyKey_RealTime, kCFBooleanTrue);
   VTSessionSetProperty(g_vt, kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse);
-  VTSessionSetProperty(g_vt, kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_H264_Baseline_AutoLevel);
-  int maxKey = 60;
+  VTSessionSetProperty(g_vt, kVTCompressionPropertyKey_AllowTemporalCompression, kCFBooleanFalse);
+  VTSessionSetProperty(g_vt, kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_H264_ConstrainedBaseline_AutoLevel);
+  int maxDelay = 1;
+  CFNumberRef delayNum = CFNumberCreate(NULL, kCFNumberIntType, &maxDelay);
+  VTSessionSetProperty(g_vt, kVTCompressionPropertyKey_MaxFrameDelayCount, delayNum);
+  CFRelease(delayNum);
+  int maxKey = 1;
   CFNumberRef keyNum = CFNumberCreate(NULL, kCFNumberIntType, &maxKey);
   VTSessionSetProperty(g_vt, kVTCompressionPropertyKey_MaxKeyFrameInterval, keyNum);
   CFRelease(keyNum);
-  double maxKeyDur = 2.0;
-  CFNumberRef durNum = CFNumberCreate(NULL, kCFNumberDoubleType, &maxKeyDur);
-  VTSessionSetProperty(g_vt, kVTCompressionPropertyKey_MaxKeyFrameIntervalDuration, durNum);
-  CFRelease(durNum);
   int fps = 60;
   CFNumberRef fpsNum = CFNumberCreate(NULL, kCFNumberIntType, &fps);
   VTSessionSetProperty(g_vt, kVTCompressionPropertyKey_ExpectedFrameRate, fpsNum);
@@ -230,6 +232,15 @@ static void encodeCurrentSurface(BOOL forceKey) {
   CFRelease(pb);
 }
 
+static void scheduleTrailingFlush(uint64_t delayMs) {
+  uint64_t gen = ++g_trailGen;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delayMs * 1000000ULL)), g_encodeQueue, ^{
+    if (g_stopping || !g_surface || g_trailGen != gen) return;
+    // Emit a trailing IDR frame so Chromium's VideoToolbox VideoDecoder flushes its DPB immediately.
+    encodeCurrentSurface(YES);
+  });
+}
+
 static void scheduleEncode(BOOL forceKey) {
   dispatch_async(g_encodeQueue, ^{
     if (g_stopping || !g_surface) return;
@@ -237,6 +248,7 @@ static void scheduleEncode(BOOL forceKey) {
     if (forceKey || nowNs - g_lastEncodeNs >= kMinFrameIntervalNs) {
       g_pendingFlush = NO;
       encodeCurrentSurface(forceKey);
+      scheduleTrailingFlush(forceKey ? 35 : 55);
       return;
     }
     if (g_pendingFlush) return;
@@ -246,6 +258,7 @@ static void scheduleEncode(BOOL forceKey) {
       if (g_stopping || !g_pendingFlush) return;
       g_pendingFlush = NO;
       encodeCurrentSurface(NO);
+      scheduleTrailingFlush(55);
     });
   });
 }
@@ -328,6 +341,7 @@ int main(int argc, char **argv) {
                 CFRetain(g_surface);
               }
               encodeCurrentSurface(YES);
+              scheduleTrailingFlush(35);
             }
           });
         });
@@ -339,6 +353,17 @@ int main(int argc, char **argv) {
           scheduleEncode(NO);
         });
     }
+
+    dispatch_source_t keepalive = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, g_encodeQueue);
+    dispatch_source_set_timer(keepalive, dispatch_time(DISPATCH_TIME_NOW, 1000000000LL), 1000000000ULL, 100000000ULL);
+    dispatch_source_set_event_handler(keepalive, ^{
+      if (g_stopping || !g_surface) return;
+      uint64_t nowNs = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+      if (nowNs - g_lastEncodeNs >= 900000000ULL) {
+        encodeCurrentSurface(NO);
+      }
+    });
+    dispatch_resume(keepalive);
 
     signal(SIGTERM, SIG_IGN);
     signal(SIGINT, SIG_IGN);

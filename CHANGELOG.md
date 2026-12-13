@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.0-alpha.10
+
+- Fixes iOS Simulator H.264 stream staying stuck on loading on static screens by switching the `VideoToolbox` encoder to Constrained Baseline all-IDR frames with startup/trailing flush frames, eliminating Chromium `VideoDecoder` DPB frame-hold latency (~50ms first paint, 0–1ms per-frame decode latency).
+
 ## 0.1.0-alpha.9
 
 - Upgrades HarmonyOS preview from screenshot polling to real-time `uitest_agent` streaming over `hdc fport` (auto-discovered from local DevEco Studio or `DSH_MOBILE_HARMONY_AGENT`) with single-slot latest-frame backpressure and persistent socket RPC input, with automatic fallback to `snapshot_display`.

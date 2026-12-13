@@ -34,7 +34,7 @@ No more taking screenshots on your phone, transferring files to your computer, o
 
 ### 1. Install the plugin
 
-1. Open the [Alpha release](https://github.com/ytlog/mobile-dev-preview/releases/tag/v0.1.0-alpha.9) and download [`dsh-mobile-dev-preview-0.1.0-alpha.9.tgz`](https://github.com/ytlog/mobile-dev-preview/releases/download/v0.1.0-alpha.9/dsh-mobile-dev-preview-0.1.0-alpha.9.tgz) from **Assets**. Keep the `.tgz` file intact.
+1. Open the [Alpha release](https://github.com/ytlog/mobile-dev-preview/releases/tag/v0.1.0-alpha.10) and download [`dsh-mobile-dev-preview-0.1.0-alpha.10.tgz`](https://github.com/ytlog/mobile-dev-preview/releases/download/v0.1.0-alpha.10/dsh-mobile-dev-preview-0.1.0-alpha.10.tgz) from **Assets**. Keep the `.tgz` file intact.
 2. In DeepSeek Harness Desktop, open **Plugins → Add plugin**. If prompted, choose **Install a third-party plugin**.
 3. Select the local file or path option, then select the downloaded `.tgz` or paste its absolute path. Restart Harness when prompted.
 
