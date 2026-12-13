@@ -60,7 +60,7 @@ export function parseHdcTargets(output) {
   const seen = new Set()
   for (const rawLine of String(output || '').split(/\r?\n/)) {
     const line = rawLine.trim()
-    if (!line || /^\[?empty\]?$/i.test(line) || /^\[(?:fail|error|warn)/i.test(line) ||
+    if (!line || /^\[?empty\]?(?:\s|$)/i.test(line) || /^\[(?:fail|error|warn)/i.test(line) ||
         /^connect\s+server/i.test(line) || /^executecommand\b/i.test(line)) {
       continue
     }
@@ -133,7 +133,7 @@ async function hdcHelp(hdc, signal) {
 async function hdcTargets(hdc, signal) {
   const verbose = await runHdcOutput(hdc, ['list', 'targets', '-v'], signal, 3500)
   const parsed = parseHdcTargets(verbose)
-  if (parsed.length || /^\[?empty\]?$/im.test(verbose)) return parsed
+  if (parsed.length || /^\s*\[?empty\]?(?:\s|$)/im.test(verbose)) return parsed
   return parseHdcTargets(await runHdcOutput(hdc, ['list', 'targets'], signal, 3500))
 }
 

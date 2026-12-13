@@ -391,6 +391,7 @@ test('harmony parsers extract hdc version, capabilities, targets and device prob
     fport: true, fileRecv: true, shell: true,
   })
   assert.deepEqual(parseHdcTargets('[Empty]\n'), [])
+  assert.deepEqual(parseHdcTargets('[Empty]\r\thdc\n'), [])
   assert.deepEqual(parseHdcTargets([
     'FMR0224001\tUSB\tConnected\tlocalhost',
     '127.0.0.1:5555\tTCP\tUnauthorized\tlocalhost',
