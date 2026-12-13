@@ -2,6 +2,7 @@
 const UV_VERSION = '0.11.0'
 const FFMPEG_WHEEL_VERSION = '0.8.2'
 const GO_IOS_VERSION = '1.3.2'
+const AXE_VERSION = '2.2.0'
 
 function wheel(filename, path, sha256, binary) {
   return { url: `https://files.pythonhosted.org/packages/${path}/${filename}.whl`, sha256, binary }
@@ -22,6 +23,12 @@ function goIos(platform, sha256, binary) {
 
 const macGoIos = goIos('mac', '100f225bfdd039081bcbdaf45029df3e67032673f3e0ca1fa3c050898c230c57', 'ios')
 const winGoIos = goIos('win', '939c6bcaafed183a92afb9f79cc11b1f935fa6389bfc94d3902e3f52c4dff3fe', 'ios.exe')
+const macAxe = {
+  url: `https://github.com/cameroncooke/AXe/releases/download/v${AXE_VERSION}/AXe-macOS-v${AXE_VERSION}-universal.tar.gz`,
+  sha256: '456772eeec29cc3a4bcdf7f8fa46dfea39aa5e21350feea027e7e7c2f1c76922',
+  binary: 'axe',
+  format: 'tar.gz',
+}
 
 export const setupAssets = {
   'darwin-arm64': {
@@ -30,6 +37,7 @@ export const setupAssets = {
     ffmpeg: ffmpeg('macosx_12_0_arm64', 'dc/4d/6dd3d55215c69761ffcdd5042ac761cc8b70f2777f363e0e7850336523d0',
       '113f7c0b6ea4bbc67005ddb0d8b63ed27a35b01c13c79ea9c459442f627aa4f3'),
     goIos: macGoIos,
+    axe: macAxe,
   },
   'darwin-x64': {
     uv: uv('macosx_10_12_x86_64', '49/d3/e8c91242e5bf2c10e8da8ad4568bc41741f497ba6ae7ebfa3f931ef56171',
@@ -37,6 +45,7 @@ export const setupAssets = {
     ffmpeg: ffmpeg('macosx_10_13_x86_64', '9a/ba/3fec33193ac1ac28eb1a096d753955fa1db6cb09affc9eb935f3f6abbb2f',
       'f9cbd6416cf0238f0e94167d91b3326b22d4588eeae1fd788c2e7cac9fc0c7c5'),
     goIos: macGoIos,
+    axe: macAxe,
   },
   'win32-x64': {
     uv: uv('win_amd64', '8b/86/5449b6cd7530d1f61a77fde6186f438f8a5291cb063a8baa3b4addaa24b9',

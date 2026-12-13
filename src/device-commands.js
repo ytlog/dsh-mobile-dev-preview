@@ -23,6 +23,8 @@ export const iphoneButtons = Object.freeze({
 
 export const wdaButtons = Object.freeze({ Home: 'home', VolumeDown: 'volumedown', VolumeUp: 'volumeup' })
 
+export const simulatorButtons = Object.freeze({ Home: 'home', Lock: 'lock' })
+
 export const harmonyButtons = Object.freeze({
   Back: 'Back',
   Home: 'Home',

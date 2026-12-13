@@ -29,11 +29,11 @@ dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.1.0-al
 | --- | --- | --- |
 | B | 返回 | Android、HarmonyOS |
 | M、S | 分别对应菜单、最近任务 | Android |
-| H | 主屏幕 | Android、HarmonyOS、CoreDevice、WDA |
+| H | 主屏幕 | Android、HarmonyOS、CoreDevice、WDA、iOS 模拟器（AXe） |
 | ↓ / ↑ | 降低 / 提高音量 | Android、HarmonyOS、CoreDevice、WDA 真机 |
 | V | 切换扬声器静音 | Android、HarmonyOS |
 | P | 短按电源键，亮屏或熄屏 | Android、HarmonyOS |
-| L | 锁屏 | Android、CoreDevice |
+| L | 锁屏 | Android、CoreDevice、iOS 模拟器（AXe） |
 
 Android 支持粘贴文字，CoreDevice 支持实体键盘输入。iOS 模拟器的 App 在 Simulator 窗口中操作。[scrcpy 快捷键](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/shortcuts.md)
 
@@ -82,6 +82,7 @@ pymobiledevice3 developer core-device display serve-web --bind 127.0.0.1
 | `DSH_MOBILE_PYTHON` | 已安装 pymobiledevice3 的 Python 解释器 |
 | `DSH_MOBILE_GO_IOS` | go-ios 的 `ios` 可执行文件 |
 | `DSH_MOBILE_FFMPEG` | 支持 `libx264` 的 FFmpeg 可执行文件 |
+| `DSH_MOBILE_AXE` | macOS iOS 模拟器交互工具 `axe` 可执行文件 |
 | `DSH_MOBILE_TOOLS_DIR` | 插件管理工具的目录 |
 | `DSH_MOBILE_WDA_TARGETS` | 设备 UDID 到已有 WDA 会话的 JSON 映射，例如 `{"DEVICE-UDID":{"url":"http://127.0.0.1:8100","sessionId":"SESSION-ID"}}` |
 

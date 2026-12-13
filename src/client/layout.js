@@ -71,6 +71,47 @@ export function harmonyLayout(tree, width, height, t = defaultT) {
   return nodes
 }
 
+export function iosSimulatorLayout(tree, width, height, t = defaultT) {
+  const roots = Array.isArray(tree) ? tree : (tree && typeof tree === 'object' ? [tree] : null)
+  if (!roots) throw new Error(t('layout.invalidIosSimulator'))
+  const fallbackWidth = width || roots[0]?.frame?.width || 0
+  const fallbackHeight = height || roots[0]?.frame?.height || 0
+  if (!(fallbackWidth > 0 && fallbackHeight > 0)) return []
+  const pending = []
+  for (let index = roots.length - 1; index >= 0; index--) {
+    const root = roots[index]
+    if (root && typeof root === 'object') pending.push({ source: root, parent: null, depth: 0 })
+  }
+  const nodes = []
+  for (let count = 0; pending.length && count < MAX_NODES; count++) {
+    const { source, parent, depth } = pending.pop()
+    const frame = source?.frame
+    let owner = parent
+    if (frame && Number.isFinite(frame.x) && Number.isFinite(frame.y) &&
+        Number.isFinite(frame.width) && Number.isFinite(frame.height)) {
+      const start = { x: clamp(frame.x / fallbackWidth), y: clamp(frame.y / fallbackHeight) }
+      const end = { x: clamp((frame.x + frame.width) / fallbackWidth), y: clamp((frame.y + frame.height) / fallbackHeight) }
+      const w = end.x - start.x
+      const h = end.y - start.y
+      const identifier = String(source.AXUniqueId || '').slice(0, 180)
+      const type = String(source.type || source.role?.replace(/^AX/, '') || 'Element').slice(0, 160)
+      const secret = source.role === 'AXSecureTextField' || source.type === 'SecureTextField'
+      const rawValue = typeof source.AXValue === 'string' ? source.AXValue : ''
+      const label = secret ? '' : String(source.AXLabel || source.title || rawValue).trim().slice(0, 100)
+      if (w > 0 && h > 0 && (w < 0.97 || h < 0.97 || identifier || label)) {
+        owner = { start, end, parent, depth, area: w * h, identifier, type, label }
+        nodes.push(owner)
+      }
+    }
+    const children = Array.isArray(source?.children) ? source.children : []
+    for (let index = children.length - 1; index >= 0; index--) {
+      const child = children[index]
+      if (child && typeof child === 'object') pending.push({ source: child, parent: owner, depth: depth + 1 })
+    }
+  }
+  return nodes
+}
+
 export function hitLayout(nodes, point, radius) {
   let best = null
   let bestDistance = Infinity

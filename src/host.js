@@ -5,7 +5,7 @@ import { androidDevices, startAndroid } from './android.js'
 import { deviceFiles, FILE_LIMIT, filePath } from './device-files.js'
 import { harmonyDevices, startHarmony } from './harmony.js'
 import { iphoneDevices, iphoneScreenshot, startIphone } from './ios.js'
-import { adbPath, goIosPath, hdcPath, iosTool } from './process.js'
+import { adbPath, axePath, goIosPath, hdcPath, iosTool } from './process.js'
 import { createSetup } from './setup.js'
 import { simulatorDevices, startSimulator } from './simulator.js'
 import { transcodeIphone } from './transcode.js'
@@ -65,6 +65,7 @@ const getConfig = (config) => ({
   pythonPath: config.pythonPath || process.env.DSH_MOBILE_PYTHON,
   goIosPath: config.goIosPath || process.env.DSH_MOBILE_GO_IOS,
   ffmpegPath: config.ffmpegPath || process.env.DSH_MOBILE_FFMPEG,
+  axePath: config.axePath || process.env.DSH_MOBILE_AXE,
   toolsDir: config.toolsDir,
   wdaTargets: wdaTargets(config.wdaTargets || process.env.DSH_MOBILE_WDA_TARGETS),
 })
@@ -94,7 +95,7 @@ export function createMobileHost(config = {}) {
       devices,
       errors: results.flatMap((result, index) => result.status === 'rejected'
         ? [sources[index][0] + ' · ' + (result.reason.message || result.reason).toString().slice(0, 250)] : []),
-      tools: { adb: !!adbPath(config), iphone: !!iosTool(config), goIos: !!goIosPath(config), hdc: !!hdcPath(config) },
+      tools: { adb: !!adbPath(config), iphone: !!iosTool(config), goIos: !!goIosPath(config), hdc: !!hdcPath(config), axe: !!axePath(config) },
     }
   }
 
@@ -143,7 +144,7 @@ export function createMobileHost(config = {}) {
       const forceSnapshot = snapshot && device.platform === 'ios'
       const connection = device.platform === 'harmony'
         ? await startHarmony(device, config, abort.signal)
-        : device.simulator ? startSimulator(device) : forceSnapshot ? {
+        : device.simulator ? startSimulator(device, config) : forceSnapshot ? {
           mode: 'snapshot', screenshot: signal => iphoneScreenshot(device, config, signal), close() {},
         } : device.platform === 'ios' && config.wdaTargets[device.serial]
           ? await startWda(config.wdaTargets[device.serial], abort.signal)
@@ -230,6 +231,7 @@ export function createMobileHost(config = {}) {
         const session = await start(peer.id, options.deviceId, options.snapshot === true, options.replace === true, response)
         if (!session) return json(response, 409, { error: '手机正在另一个窗口预览。点击「连接手机」可切换到这里。' })
         return json(response, 201, { id: session.id, mode: session.connection.mode,
+          input: !!session.connection.input,
           h264Fallback: session.connection.hasH264Fallback === true, layout: !!session.connection.layout,
           camera: !!session.connection.openCamera,
           buttons: session.connection.buttons || [],

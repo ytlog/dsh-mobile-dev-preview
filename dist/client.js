@@ -70,6 +70,7 @@ var iphoneButtons = Object.freeze({
   Lock: "lock"
 });
 var wdaButtons = Object.freeze({ Home: "home", VolumeDown: "volumedown", VolumeUp: "volumeup" });
+var simulatorButtons = Object.freeze({ Home: "home", Lock: "lock" });
 var harmonyButtons = Object.freeze({
   Back: "Back",
   Home: "Home",
@@ -347,6 +348,7 @@ var zh = {
   "layout.fallbackManual": "{message} \u53EF\u4EE5\u624B\u52A8\u6846\u9009\u3002",
   "layout.invalidXml": "Android \u5E03\u5C40\u683C\u5F0F\u65E0\u6548\u3002",
   "layout.invalidHarmony": "\u9E3F\u8499\u5E03\u5C40\u683C\u5F0F\u65E0\u6548\u3002",
+  "layout.invalidIosSimulator": "iOS \u6A21\u62DF\u5668\u5E03\u5C40\u683C\u5F0F\u65E0\u6548\u3002",
   "popup.aria": "\u6807\u6CE8 {id} \u5907\u6CE8",
   "popup.defaultTitle": "\u5C4F\u5E55\u6807\u6CE8",
   "popup.cancel": "\u53D6\u6D88\u6807\u6CE8",
@@ -409,6 +411,7 @@ var zh = {
   "setup.installingIos": "\u6B63\u5728\u5B89\u88C5 iPhone \u5DE5\u5177\u2026",
   "setup.installingGoIos": "\u6B63\u5728\u5B89\u88C5 go-ios\u2026",
   "setup.installingFfmpeg": "\u6B63\u5728\u5B89\u88C5 FFmpeg\u2026",
+  "setup.installingAxe": "\u6B63\u5728\u5B89\u88C5 AXe\u2026",
   "setup.preparingIphone": "\u6B63\u5728\u51C6\u5907 iPhone\u2026",
   "setup.openingPage": "\u6B63\u5728\u6253\u5F00\u7CFB\u7EDF\u9875\u9762\u2026",
   "setup.checking": "\u6B63\u5728\u68C0\u67E5\u73AF\u5883\u2026",
@@ -425,6 +428,7 @@ var zh = {
   "setup.iosTools": "iPhone \u9884\u89C8\u5DE5\u5177",
   "setup.goIos": "go-ios\uFF08\u65E7\u7248 iPhone \u622A\u56FE\uFF09",
   "setup.ffmpeg": "FFmpeg\uFF08H.264 \u517C\u5BB9\uFF09",
+  "setup.axe": "AXe\uFF08iOS \u6A21\u62DF\u5668\u89E6\u63A7\u4E0E\u63A7\u4EF6\u6811\uFF09",
   "setup.harmonyTab": "\u9E3F\u8499",
   "setup.harmonyHdc": "HarmonyOS HDC",
   "setup.harmonyDevice": "\u8BBE\u5907\u8FDE\u63A5",
@@ -445,6 +449,7 @@ var zh = {
   "setup.installIos": "\u5B89\u88C5 iPhone \u5DE5\u5177",
   "setup.installGoIos": "\u5B89\u88C5 go-ios",
   "setup.installFfmpeg": "\u5B89\u88C5 FFmpeg",
+  "setup.installAxe": "\u5B89\u88C5 AXe",
   "setup.download": "\u4E0B\u8F7D",
   "setup.openDrivers": "\u6253\u5F00\u9A71\u52A8\u66F4\u65B0",
   "setup.oemDrivers": "\u624B\u673A\u5382\u5546\u9A71\u52A8",
@@ -545,6 +550,7 @@ var en = {
   "layout.fallbackManual": "{message} You can still draw a box manually.",
   "layout.invalidXml": "Invalid Android layout format.",
   "layout.invalidHarmony": "Invalid HarmonyOS layout format.",
+  "layout.invalidIosSimulator": "Invalid iOS Simulator layout format.",
   "popup.aria": "Note for annotation {id}",
   "popup.defaultTitle": "Screen Annotation",
   "popup.cancel": "Cancel annotation",
@@ -607,6 +613,7 @@ var en = {
   "setup.installingIos": "Installing iPhone tools\u2026",
   "setup.installingGoIos": "Installing go-ios\u2026",
   "setup.installingFfmpeg": "Installing FFmpeg\u2026",
+  "setup.installingAxe": "Installing AXe\u2026",
   "setup.preparingIphone": "Preparing iPhone\u2026",
   "setup.openingPage": "Opening system page\u2026",
   "setup.checking": "Checking environment\u2026",
@@ -623,6 +630,7 @@ var en = {
   "setup.iosTools": "iPhone preview tools",
   "setup.goIos": "go-ios (older iPhone screenshots)",
   "setup.ffmpeg": "FFmpeg (H.264 fallback)",
+  "setup.axe": "AXe (iOS Simulator control & layout)",
   "setup.harmonyTab": "HarmonyOS",
   "setup.harmonyHdc": "HarmonyOS HDC",
   "setup.harmonyDevice": "Device connection",
@@ -643,6 +651,7 @@ var en = {
   "setup.installIos": "Install iPhone tools",
   "setup.installGoIos": "Install go-ios",
   "setup.installFfmpeg": "Install FFmpeg",
+  "setup.installAxe": "Install AXe",
   "setup.download": "Download",
   "setup.openDrivers": "Open driver updates",
   "setup.oemDrivers": "Phone manufacturer drivers",
@@ -760,7 +769,13 @@ var HOST_ERROR_EN = Object.freeze({
   "\u65E0\u6CD5\u53D6\u5F97\u7528\u4E8E\u6838\u5BF9\u5E03\u5C40\u7684\u9E3F\u8499\u753B\u9762\u3002": "Could not capture a HarmonyOS frame to verify the layout.",
   "\u9E3F\u8499\u8BBE\u5907\u65E0\u6CD5\u5904\u7406\u6B64\u89E6\u63A7\u64CD\u4F5C\u3002": "The HarmonyOS device could not handle that touch action.",
   "\u9E3F\u8499\u8BBE\u5907\u65E0\u6CD5\u5904\u7406\u6B64\u8F93\u5165\u3002": "The HarmonyOS device could not handle that input.",
-  "\u65E0\u6CD5\u8BFB\u53D6\u9E3F\u8499\u8BBE\u5907\u6587\u4EF6\u3002\u8BF7\u786E\u8BA4\u8BBE\u5907\u4ECD\u8FDE\u63A5\uFF0C\u5E76\u68C0\u67E5\u8BE5\u8DEF\u5F84\u7684\u8BBF\u95EE\u6743\u9650\u3002": "Could not read HarmonyOS device files. Confirm the device is connected and check path permissions."
+  "\u65E0\u6CD5\u8BFB\u53D6\u9E3F\u8499\u8BBE\u5907\u6587\u4EF6\u3002\u8BF7\u786E\u8BA4\u8BBE\u5907\u4ECD\u8FDE\u63A5\uFF0C\u5E76\u68C0\u67E5\u8BE5\u8DEF\u5F84\u7684\u8BBF\u95EE\u6743\u9650\u3002": "Could not read HarmonyOS device files. Confirm the device is connected and check path permissions.",
+  "\u65E0\u6CD5\u83B7\u53D6 iOS \u6A21\u62DF\u5668\u5C4F\u5E55\u5C3A\u5BF8\u3002": "Could not determine the iOS Simulator screen size.",
+  "\u8BFB\u53D6 iOS \u6A21\u62DF\u5668\u5E03\u5C40\u8D85\u65F6\u6216\u5931\u8D25\u3002": "Reading the iOS Simulator layout timed out or failed.",
+  "\u65E0\u6CD5\u53D6\u5F97\u7528\u4E8E\u6838\u5BF9\u5E03\u5C40\u7684 iOS \u6A21\u62DF\u5668\u753B\u9762\u3002": "Could not capture an iOS Simulator frame to verify the layout.",
+  "iOS \u6A21\u62DF\u5668\u65E0\u6CD5\u5904\u7406\u6B64\u89E6\u63A7\u64CD\u4F5C\u3002": "The iOS Simulator could not handle that touch action.",
+  "iOS \u6A21\u62DF\u5668\u65E0\u6CD5\u5904\u7406\u6B64\u6587\u672C\u8F93\u5165\u3002": "The iOS Simulator could not handle that text input.",
+  "iOS \u6A21\u62DF\u5668\u65E0\u6CD5\u5904\u7406\u6B64\u8F93\u5165\u3002": "The iOS Simulator could not handle that input."
 });
 var FILE_ROOT_KEYS = Object.freeze({
   \u5171\u4EAB\u5B58\u50A8: "files.root.shared",
@@ -852,6 +867,45 @@ function harmonyLayout(tree, width, height, t = defaultT) {
       const type = String(attrs.type || "Component").slice(0, 160);
       const secret = attrs.password === "true" || attrs.inputType === "password";
       const label = secret ? "" : String(attrs.text || attrs.description || "").trim().slice(0, 100);
+      if (w > 0 && h > 0 && (w < 0.97 || h < 0.97 || identifier || label)) {
+        owner = { start, end, parent, depth, area: w * h, identifier, type, label };
+        nodes.push(owner);
+      }
+    }
+    const children = Array.isArray(source?.children) ? source.children : [];
+    for (let index = children.length - 1; index >= 0; index--) {
+      const child = children[index];
+      if (child && typeof child === "object") pending.push({ source: child, parent: owner, depth: depth + 1 });
+    }
+  }
+  return nodes;
+}
+function iosSimulatorLayout(tree, width, height, t = defaultT) {
+  const roots = Array.isArray(tree) ? tree : tree && typeof tree === "object" ? [tree] : null;
+  if (!roots) throw new Error(t("layout.invalidIosSimulator"));
+  const fallbackWidth = width || roots[0]?.frame?.width || 0;
+  const fallbackHeight = height || roots[0]?.frame?.height || 0;
+  if (!(fallbackWidth > 0 && fallbackHeight > 0)) return [];
+  const pending = [];
+  for (let index = roots.length - 1; index >= 0; index--) {
+    const root = roots[index];
+    if (root && typeof root === "object") pending.push({ source: root, parent: null, depth: 0 });
+  }
+  const nodes = [];
+  for (let count = 0; pending.length && count < MAX_NODES; count++) {
+    const { source, parent, depth } = pending.pop();
+    const frame = source?.frame;
+    let owner = parent;
+    if (frame && Number.isFinite(frame.x) && Number.isFinite(frame.y) && Number.isFinite(frame.width) && Number.isFinite(frame.height)) {
+      const start = { x: clamp(frame.x / fallbackWidth), y: clamp(frame.y / fallbackHeight) };
+      const end = { x: clamp((frame.x + frame.width) / fallbackWidth), y: clamp((frame.y + frame.height) / fallbackHeight) };
+      const w = end.x - start.x;
+      const h = end.y - start.y;
+      const identifier = String(source.AXUniqueId || "").slice(0, 180);
+      const type = String(source.type || source.role?.replace(/^AX/, "") || "Element").slice(0, 160);
+      const secret = source.role === "AXSecureTextField" || source.type === "SecureTextField";
+      const rawValue = typeof source.AXValue === "string" ? source.AXValue : "";
+      const label = secret ? "" : String(source.AXLabel || source.title || rawValue).trim().slice(0, 100);
       if (w > 0 && h > 0 && (w < 0.97 || h < 0.97 || identifier || label)) {
         owner = { start, end, parent, depth, area: w * h, identifier, type, label };
         nodes.push(owner);
@@ -1499,6 +1553,7 @@ var LINKS = {
   ios: "https://doronz88.github.io/pymobiledevice3/latest/",
   goIos: "https://github.com/danielpaulus/go-ios/releases",
   ffmpeg: "https://ffmpeg.org/download.html",
+  axe: "https://github.com/cameroncooke/AXe/releases/tag/v2.2.0",
   harmony: "https://developer.huawei.com/consumer/cn/download/"
 };
 var actionProgress = {
@@ -1506,6 +1561,7 @@ var actionProgress = {
   ios: "setup.installingIos",
   goIos: "setup.installingGoIos",
   ffmpeg: "setup.installingFfmpeg",
+  axe: "setup.installingAxe",
   mount: "setup.preparingIphone",
   androidDrivers: "setup.openingPage",
   appleDevices: "setup.openingPage"
@@ -1560,7 +1616,7 @@ function SetupPanel({
   const harmonyTargets = harmonyReport?.targets || [];
   const selectedHarmony = harmonyTargets.find((entry) => entry.serial === harmonyChoice)?.serial || harmonyReport?.target?.serial || "";
   function installOption(action, available, status) {
-    if (available) return /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", disabled: busy, onClick: () => onAction(action) }, t(action === "goIos" ? "setup.installGoIos" : "setup.installFfmpeg"));
+    if (available) return /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", disabled: busy, onClick: () => onAction(action) }, t(action === "goIos" ? "setup.installGoIos" : action === "axe" ? "setup.installAxe" : "setup.installFfmpeg"));
     if (status === "optional" || status === "outdated") return /* @__PURE__ */ import_react6.default.createElement(Guide, { name: action }, t("setup.download"));
   }
   function recheck(target = selectedHarmony) {
@@ -1624,6 +1680,14 @@ function SetupPanel({
       status: report.ios.ffmpeg,
       t,
       action: installOption("ffmpeg", report.ios.canInstallFfmpeg, report.ios.ffmpeg)
+    }
+  ), report.ios.axe && /* @__PURE__ */ import_react6.default.createElement(
+    Requirement,
+    {
+      name: t("setup.axe"),
+      status: report.ios.axe,
+      t,
+      action: installOption("axe", report.ios.canInstallAxe, report.ios.axe)
     }
   ))) : harmonyReport ? /* @__PURE__ */ import_react6.default.createElement(import_react6.default.Fragment, null, harmonyTargets.length > 1 && /* @__PURE__ */ import_react6.default.createElement("div", { className: "mdp-setup-actions" }, /* @__PURE__ */ import_react6.default.createElement(
     "select",
@@ -3114,7 +3178,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     layoutCapture.current = abort;
     setLayoutLoading(true);
     try {
-      const { format: layoutFormat, xml, tree, picture, mime } = await json("/sessions/" + info.id + "/layout", { signal: abort.signal }, tRef.current);
+      const { format: layoutFormat, xml, tree, points, picture, mime } = await json("/sessions/" + info.id + "/layout", { signal: abort.signal }, tRef.current);
       if (abort.signal.aborted) return;
       const binary = atob(picture);
       const bytes = new Uint8Array(binary.length);
@@ -3126,7 +3190,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
           setLayoutStatus(tRef.current("layout.frameChanged"));
           return;
         }
-        const nodes = layoutFormat === "harmony" ? harmonyLayout(tree, bitmap.width, bitmap.height, tRef.current) : androidLayout(xml, bitmap.width, bitmap.height, tRef.current);
+        const nodes = layoutFormat === "harmony" ? harmonyLayout(tree, bitmap.width, bitmap.height, tRef.current) : layoutFormat === "ios-simulator" ? iosSimulatorLayout(tree, points?.width || bitmap.width, points?.height || bitmap.height, tRef.current) : androidLayout(xml, bitmap.width, bitmap.height, tRef.current);
         setLayout(nodes);
         setLayoutStatus(nodes.length ? "" : tRef.current("layout.empty"));
       } finally {
@@ -3316,7 +3380,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   }, [marks, marking, hovered, activeMark, pendingMark]);
   (0, import_react7.useEffect)(() => {
     if (!tab.visible || !REFRESHING_SNAPSHOTS.has(connected?.mode) || marking) return;
-    const interval = connected?.mode === "harmony" ? 300 : 800;
+    const interval = connected?.mode === "harmony" ? 300 : connected?.mode === "simulator" && connected?.input ? 400 : 800;
     let running = true;
     let timer;
     async function tick() {
@@ -3357,7 +3421,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       if (pressed) keys.current.set(event.code, usage);
       else keys.current.delete(event.code);
       queue?.push({ kind: "hid", usages: [...keys.current.values()] });
-    } else if (pressed && (connected.mode === "scrcpy" || connected.mode === "harmony")) {
+    } else if (pressed && (connected.mode === "scrcpy" || connected.mode === "harmony" || connected.mode === "simulator")) {
       const supported = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Tab", "Backspace", "Delete", "Escape"];
       if (supported.includes(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.preventDefault();
@@ -3415,7 +3479,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   }
   const selected = inventory.devices.find((device) => device.id === choice);
   const still = SNAPSHOT_MODES.has(connected?.mode);
-  const canControl = !marking && ready && !!connected && (!still || connected.mode === "wda" || connected.mode === "harmony");
+  const canControl = !marking && ready && !!connected && (connected.input !== void 0 ? connected.input : !still || connected.mode === "wda" || connected.mode === "harmony");
   const pending = busy || !!connected && !ready;
   const activity = marking ? t("activity.frozen") : pending ? t("activity.connecting") : connected && ready ? still ? t("activity.snapshot") : t("activity.live") : "";
   const activityState = marking ? "idle" : pending ? "ongoing" : still ? "idle" : activity ? "done" : void 0;
@@ -3608,7 +3672,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
         }
       }
     }
-  )), mark.note && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-annotation-note", title: mark.note }, mark.note)))) : !pendingMark && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-inspector-empty" }, /* @__PURE__ */ import_react7.default.createElement(EditIcon, { size: 18 }), /* @__PURE__ */ import_react7.default.createElement("span", null, t("inspector.empty")))), /* @__PURE__ */ import_react7.default.createElement("footer", { className: "mdp-footer" }, status && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-status", role: "status" }, status), /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-footer-actions" }, /* @__PURE__ */ import_react7.default.createElement(ToolButton, { label: t("inspector.exportPng"), icon: /* @__PURE__ */ import_react7.default.createElement(DownloadIcon, { size: 15 }), onClick: () => exportAnnotations("export") }), /* @__PURE__ */ import_react7.default.createElement(ToolButton, { label: t("inspector.copyNotes"), icon: /* @__PURE__ */ import_react7.default.createElement(CopyIcon, { size: 15 }), onClick: () => exportAnnotations("copy") }))))), canControl && (connected.mode === "scrcpy" || connected.mode === "harmony") && /* @__PURE__ */ import_react7.default.createElement("form", { className: "mdp-textbar", onSubmit: (event) => {
+  )), mark.note && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-annotation-note", title: mark.note }, mark.note)))) : !pendingMark && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-inspector-empty" }, /* @__PURE__ */ import_react7.default.createElement(EditIcon, { size: 18 }), /* @__PURE__ */ import_react7.default.createElement("span", null, t("inspector.empty")))), /* @__PURE__ */ import_react7.default.createElement("footer", { className: "mdp-footer" }, status && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-status", role: "status" }, status), /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-footer-actions" }, /* @__PURE__ */ import_react7.default.createElement(ToolButton, { label: t("inspector.exportPng"), icon: /* @__PURE__ */ import_react7.default.createElement(DownloadIcon, { size: 15 }), onClick: () => exportAnnotations("export") }), /* @__PURE__ */ import_react7.default.createElement(ToolButton, { label: t("inspector.copyNotes"), icon: /* @__PURE__ */ import_react7.default.createElement(CopyIcon, { size: 15 }), onClick: () => exportAnnotations("copy") }))))), canControl && (connected.mode === "scrcpy" || connected.mode === "harmony" || connected.mode === "simulator") && /* @__PURE__ */ import_react7.default.createElement("form", { className: "mdp-textbar", onSubmit: (event) => {
     event.preventDefault();
     if (!text) return;
     operation.current?.queue?.push({ kind: "text", text });

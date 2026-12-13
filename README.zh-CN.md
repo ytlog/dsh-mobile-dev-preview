@@ -21,7 +21,7 @@
 | 设备与系统 | 预览与操作 | 屏幕标注 | 采集与文件 |
 | --- | --- | --- | --- |
 | **Android 真机 / 模拟器**（macOS / Windows） | 基于 scrcpy 的实时画面；支持点按、滑动、文本粘贴与硬件快捷键 | 控件自动吸附、手动框选、打点 | PNG 截图、视频流录屏、唤起相机、浏览共享存储 |
-| **iOS 模拟器**（macOS） | 定时截图刷新画面（在 Simulator 窗口内操作 App） | 手动框选、打点 | PNG 截图、定时帧录屏、浏览模拟器媒体目录 |
+| **iOS 模拟器**（macOS） | 定时截图刷新；安装 AXe 后支持点按、长按、滑动、文本输入与 Home/锁屏键 | 安装 AXe 后支持控件自动吸附；支持手动框选、打点 | PNG 截图、定时帧录屏、浏览模拟器媒体目录 |
 | **iPhone 真机，iOS 27+**（USB，macOS / Windows） | 基于 CoreDevice 的 HEVC 实时画面；支持点按、滑动、实体键盘及部分快捷键 | 手动框选、打点 | PNG 截图、视频流录屏、浏览 USB 媒体目录 |
 | **HarmonyOS 真机 / 模拟器**（macOS / Windows） | 基于 `hdc` + `snapshot_display` 的持续刷新画面；支持点按、长按、滑动、文本粘贴与硬件快捷键 | ArkUI 控件自动吸附、手动框选、打点 | PNG 截图、定时帧录屏、浏览设备可访问目录 |
 
@@ -47,7 +47,7 @@
 | 设备类型 | 首次配置步骤 |
 | --- | --- |
 | **Android（macOS / Windows）** | 启动 Android 模拟器，或用数据线连接已解锁的手机（需开启 **USB 调试** 并在手机上点击允许授权）。在 **环境配置 → Android** 中补装缺失的 Platform-Tools 和 scrcpy 服务端。 |
-| **iOS 模拟器（macOS）** | 在 Xcode 中安装 iOS 模拟器运行时并启动一台模拟器，随后回到 Harness 刷新设备列表即可。 |
+| **iOS 模拟器（macOS）** | 在 Xcode 中安装 iOS 模拟器运行时并启动一台模拟器，随后回到 Harness 刷新设备列表。如需在右侧栏直接点按操作和吸附控件，可在 **环境配置 → iPhone** 中一键安装 **AXe**。 |
 | **iPhone 真机，iOS 27+（macOS / Windows）** | 用 USB 连接手机，解锁后点击 **信任此电脑** 并开启 **开发者模式**。在 **环境配置 → iPhone** 中点击 **安装 iPhone 工具**，然后点击 **准备 iPhone**。 |
 | **HarmonyOS（macOS / Windows）** | 安装 DevEco Studio 或 Command Line Tools（自动探测内置 `hdc`），启动鸿蒙模拟器或通过 USB 连接已开启开发者模式的鸿蒙设备。在 **环境配置 → 鸿蒙** 可核对各项底层能力。 |
 

@@ -11,15 +11,15 @@ import { avcCodec } from '../src/client/video.js'
 import { createDraftAnnotations } from '../src/client/draft-annotations.js'
 import { drawAnnotationOverlay, drawLayoutGrid, notePosition, pointOnFrame, unrotate } from '../src/client/geometry.js'
 import { hidUsage, inputQueue } from '../src/client/input.js'
-import { harmonyLayout, hitLayout, parentElement, similarPixels } from '../src/client/layout.js'
+import { harmonyLayout, hitLayout, iosSimulatorLayout, parentElement, similarPixels } from '../src/client/layout.js'
 import { createTranslator, displayDeviceName, displayFileRoot, en, localizeMessage, zh } from '../src/client/locales.js'
-import { androidButtons, harmonyButtons, iphoneButtons, shortcutKey } from '../src/device-commands.js'
+import { androidButtons, harmonyButtons, iphoneButtons, shortcutKey, simulatorButtons } from '../src/device-commands.js'
 import { filePath } from '../src/device-files.js'
 import { harmonyInputCommand, parseHarmonyProbe, parseHdcHelp, parseHdcTargets, parseHdcVersion } from '../src/harmony.js'
 import { createMobileHost, validateInput } from '../src/host.js'
 import { ByteReader, coreDevicePackets, hevcConfigurationAnnexB, hevcSampleAnnexB } from '../src/packets.js'
 import { startWda, wdaTargets } from '../src/wda.js'
-import { bootedIosSimulators } from '../src/simulator.js'
+import { bootedIosSimulators, parseAxeDisplays, simulatorInputArgs, startSimulator } from '../src/simulator.js'
 
 test('video packets survive fragmented lengths and payloads', async () => {
   const stream = (async function* () {
@@ -674,6 +674,98 @@ if (args.join(' ') === 'list targets -v') {
       assert.ok(logged.some(args => args.includes("uitest uiInput text 'hi'")))
     } finally {
       await host.close()
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+
+test('iOS simulator AXe helpers format touch, swipe, keys and parse accessibility layout', () => {
+  const screen = parseAxeDisplays(JSON.stringify({
+    data: { result: { activeScreen: { width: 402, height: 874, scale: 3 } } },
+  }))
+  assert.deepEqual(screen, { width: 402, height: 874, scale: 3 })
+  assert.deepEqual(parseAxeDisplays('Active  main  393×852 pt @3x'), { width: 393, height: 852 })
+
+  const udid = '00000000-0000-4000-8000-000000000001'
+  const down = { kind: 'pointer', phase: 'down', x: 0.5, y: 0.5, width: 1206, height: 2622, at: 1000 }
+  assert.equal(simulatorInputArgs(down, undefined, screen, udid), null)
+  assert.deepEqual(
+    simulatorInputArgs({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.5, width: 1206, height: 2622, at: 1120 }, down, screen, udid),
+    ['tap', '-x', '201', '-y', '437', '--udid', udid],
+  )
+  assert.deepEqual(
+    simulatorInputArgs({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.5, width: 1206, height: 2622, at: 1800 }, down, screen, udid),
+    ['tap', '-x', '201', '-y', '437', '--hold', '0.80', '--udid', udid],
+  )
+  assert.deepEqual(
+    simulatorInputArgs({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.2, width: 1206, height: 2622, at: 1350 }, down, screen, udid),
+    ['swipe', '--start-x', '201', '--start-y', '437', '--end-x', '201', '--end-y', '175', '--duration', '0.35', '--udid', udid],
+  )
+  assert.deepEqual(simulatorInputArgs({ kind: 'key', key: 'Home' }, undefined, undefined, udid),
+    ['button', 'home', '--udid', udid])
+  assert.deepEqual(simulatorInputArgs({ kind: 'key', key: 'Enter' }, undefined, undefined, udid),
+    ['key', '40', '--udid', udid])
+  assert.throws(() => simulatorInputArgs({ kind: 'key', key: 'Menu' }, undefined, undefined, udid))
+  assert.equal(shortcutKey({ altKey: true, shiftKey: true, ctrlKey: false, metaKey: false, code: 'KeyH' },
+    Object.keys(simulatorButtons)), 'Home')
+
+  const tree = [{
+    type: 'Application', role: 'AXApplication', frame: { x: 0, y: 0, width: 402, height: 874 },
+    children: [{
+      type: 'Group', role: 'AXGroup', AXUniqueId: 'loginForm', frame: { x: 20, y: 100, width: 362, height: 300 },
+      children: [
+        { type: 'Button', role: 'AXButton', AXUniqueId: 'signInBtn', AXLabel: 'Sign In', frame: { x: 40, y: 200, width: 200, height: 48 }, children: [] },
+        { type: 'SecureTextField', role: 'AXSecureTextField', AXUniqueId: 'pwdField', AXValue: 'secret', frame: { x: 40, y: 130, width: 300, height: 44 }, children: [] },
+      ],
+    }],
+  }]
+  const nodes = iosSimulatorLayout(tree, 402, 874)
+  assert.equal(nodes.length, 3)
+  const btn = hitLayout(nodes, { x: 100 / 402, y: 224 / 874 }, { x: 0.02, y: 0.02 })
+  assert.equal(btn.identifier, 'signInBtn')
+  assert.equal(btn.label, 'Sign In')
+  assert.equal(parentElement(btn).identifier, 'loginForm')
+  assert.equal(nodes.find(n => n.identifier === 'pwdField').label, '')
+})
+
+test('startSimulator enables AXe input when configured and stays screenshot-only without AXe',
+  { skip: process.platform !== 'darwin' }, async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mobile-sim-axe-'))
+    const binary = join(directory, 'axe')
+    const log = join(directory, 'axe.jsonl')
+    try {
+      await writeFile(binary, `#!${process.execPath}\n` + `
+const { appendFileSync } = require('node:fs')
+const args = process.argv.slice(2)
+appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n')
+if (args.includes('displays')) {
+  console.log(JSON.stringify({ data: { result: { activeScreen: { width: 402, height: 874, scale: 3 } } } }))
+} else {
+  console.log('ok')
+}
+`, { mode: 0o700 })
+
+      const udid = '00000000-0000-4000-8000-000000000001'
+      const plain = startSimulator({ serial: udid }, { axePath: join(directory, 'missing'), toolsDir: directory })
+      assert.equal(plain.mode, 'simulator')
+      assert.equal(plain.input, undefined)
+
+      const interactive = startSimulator({ serial: udid }, { axePath: binary, toolsDir: directory })
+      assert.equal(interactive.mode, 'simulator')
+      assert.deepEqual(interactive.buttons, Object.keys(simulatorButtons))
+      assert.equal(typeof interactive.input, 'function')
+      assert.equal(typeof interactive.layout, 'function')
+
+      await interactive.input({ kind: 'pointer', phase: 'down', x: 0.5, y: 0.5, width: 1206, height: 2622 })
+      await interactive.input({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.5, width: 1206, height: 2622 })
+      await interactive.input({ kind: 'key', key: 'Home' })
+      await interactive.input({ kind: 'text', text: 'hello' })
+      interactive.close()
+
+      const logged = (await readFile(log, 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+      assert.ok(logged.some(args => args[0] === 'tap' && args.includes('201') && args.includes('437')))
+      assert.ok(logged.some(args => args[0] === 'button' && args[1] === 'home'))
+      assert.ok(logged.some(args => args[0] === 'type' && args[1] === 'hello'))
+    } finally {
       await rm(directory, { recursive: true, force: true })
     }
   })

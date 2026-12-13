@@ -29,11 +29,11 @@ Open **Hardware buttons** in the preview to see the keys available for the conne
 | --- | --- | --- |
 | B | Back | Android, HarmonyOS |
 | M, S | Menu and recent apps, respectively | Android |
-| H | Home | Android, HarmonyOS, CoreDevice, WDA |
+| H | Home | Android, HarmonyOS, CoreDevice, WDA, iOS Simulator (AXe) |
 | ↓ / ↑ | Volume down / up | Android, HarmonyOS, CoreDevice, WDA on a physical device |
 | V | Toggle speaker mute | Android, HarmonyOS |
 | P | Short-press power to turn the screen on or off | Android, HarmonyOS |
-| L | Lock the screen | Android, CoreDevice |
+| L | Lock the screen | Android, CoreDevice, iOS Simulator (AXe) |
 
 Android also supports pasted text. CoreDevice supports hardware keyboard input. Use the Simulator window to interact with iOS Simulator. [scrcpy key conventions](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/shortcuts.md)
 
@@ -82,6 +82,7 @@ Set overrides in the environment of the process that launches Harness, then rest
 | `DSH_MOBILE_PYTHON` | Python interpreter with pymobiledevice3 installed |
 | `DSH_MOBILE_GO_IOS` | go-ios `ios` executable |
 | `DSH_MOBILE_FFMPEG` | FFmpeg executable with `libx264` |
+| `DSH_MOBILE_AXE` | macOS `axe` CLI executable for iOS Simulator input and layout |
 | `DSH_MOBILE_TOOLS_DIR` | Directory for plugin-managed tools |
 | `DSH_MOBILE_WDA_TARGETS` | JSON map of device UDIDs to existing WDA sessions, for example `{"DEVICE-UDID":{"url":"http://127.0.0.1:8100","sessionId":"SESSION-ID"}}` |
 

@@ -54,6 +54,13 @@ export function ffmpegPath(config) {
   return executable(config.ffmpegPath) || executable(managedPaths(config).ffmpeg) || executable('ffmpeg')
 }
 
+export function axePath(config = {}) {
+  if (process.platform !== 'darwin') return undefined
+  return executable(config.axePath) || executable('axe') ||
+    executable('/opt/homebrew/bin/axe') || executable('/usr/local/bin/axe') ||
+    executable(managedPaths(config).axe)
+}
+
 function hdcInSdk(root) {
   if (!root) return undefined
   for (const relative of [

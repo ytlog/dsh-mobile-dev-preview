@@ -8,7 +8,7 @@ import { pipeline } from 'node:stream/promises'
 import { scrcpyServer } from './android.js'
 import { harmonyCapabilities } from './harmony.js'
 import { iphoneDevices } from './ios.js'
-import { adbPath, command, executable, ffmpegPath, goIosPath, iosTool } from './process.js'
+import { adbPath, axePath, command, executable, ffmpegPath, goIosPath, iosTool } from './process.js'
 import { setupAssets } from './setup-assets.js'
 import { managedIOSPython, managedPaths, PLATFORM_TOOLS_VERSION, PMD3_VERSION,
   SCRCPY_SHA256, SCRCPY_VERSION, venvPython } from './tool-paths.js'
@@ -137,6 +137,42 @@ async function installBinary(kind, paths, signal) {
       signal.throwIfAborted()
       await rename(binary, paths[kind])
       return paths[kind]
+    } catch {
+      signal.throwIfAborted()
+      throw new Error('工具安装失败，请重试。')
+    }
+  } finally {
+    await rm(staging, { recursive: true, force: true })
+  }
+}
+
+function tarTool() {
+  if (process.platform === 'darwin') {
+    const file = executable('/usr/bin/tar')
+    return file && { file, args: (archive, output) => ['-xzf', archive, '-C', output] }
+  }
+}
+
+async function installAxe(paths, signal) {
+  const asset = ASSETS.axe
+  const unpack = tarTool()
+  if (!asset || !unpack) throw new Error('当前系统不支持自动安装此工具。')
+  await mkdir(paths.root, { recursive: true })
+  const staging = await mkdtemp(join(paths.root, 'axe-'))
+  try {
+    const archive = join(staging, 'axe.tar.gz')
+    const extracted = join(staging, 'bundle')
+    await mkdir(extracted, { recursive: true })
+    await download(asset.url, asset.sha256, archive, signal, 64 * 1024 * 1024)
+    try {
+      await command(unpack.file, unpack.args(archive, extracted), { signal, timeout: 45000 })
+      const binary = join(extracted, asset.binary)
+      await chmod(binary, 0o755)
+      await command(binary, ['--version'], { signal, timeout: 5000 })
+      signal.throwIfAborted()
+      await rm(paths.axeDirectory, { recursive: true, force: true }).catch(() => {})
+      await rename(extracted, paths.axeDirectory)
+      return paths.axe
     } catch {
       signal.throwIfAborted()
       throw new Error('工具安装失败，请重试。')
@@ -311,6 +347,9 @@ export function createSetup(config) {
       if (executable(config.ffmpegPath)) throw new Error('已指定的 FFmpeg 不支持 H.264。')
       await installBinary('ffmpeg', paths, signal)
     },
+    async axe(signal) {
+      if (!axePath(config)) await installAxe(paths, signal)
+    },
     mount: (signal, deviceId) => prepareIphone(config, deviceId, signal),
     androidDrivers: signal => openWindowsPage('androidDrivers', signal),
     appleDevices: signal => openWindowsPage('appleDevices', signal),
@@ -324,6 +363,7 @@ export function createSetup(config) {
     const unpack = archiveTool()
     const goIos = goIosPath(config)
     const ffmpeg = ffmpegPath(config)
+    const axe = axePath(config)
     const [version, h264, python, harmony] = await Promise.all([
       iosVersion(tool),
       hasLibx264(ffmpeg),
@@ -346,8 +386,10 @@ export function createSetup(config) {
         canMount: iosReady,
         goIos: goIos ? (goIos === paths.goIos ? 'managed' : 'existing') : 'optional',
         ffmpeg: h264 ? (ffmpeg === paths.ffmpeg ? 'managed' : 'existing') : ffmpeg ? 'outdated' : 'optional',
+        axe: process.platform === 'darwin' ? (axe ? (axe === paths.axe ? 'managed' : 'existing') : 'optional') : undefined,
         canInstallGoIos: !goIos && !!(ASSETS.goIos && unpack),
         canInstallFfmpeg: !h264 && !executable(config.ffmpegPath) && !!(ASSETS.ffmpeg && unpack),
+        canInstallAxe: process.platform === 'darwin' && !axe && !!(ASSETS.axe && tarTool()),
       },
       harmony,
     }

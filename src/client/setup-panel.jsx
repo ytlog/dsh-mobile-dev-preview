@@ -10,6 +10,7 @@ const LINKS = {
   ios: 'https://doronz88.github.io/pymobiledevice3/latest/',
   goIos: 'https://github.com/danielpaulus/go-ios/releases',
   ffmpeg: 'https://ffmpeg.org/download.html',
+  axe: 'https://github.com/cameroncooke/AXe/releases/tag/v2.2.0',
   harmony: 'https://developer.huawei.com/consumer/cn/download/',
 }
 
@@ -18,6 +19,7 @@ const actionProgress = {
   ios: 'setup.installingIos',
   goIos: 'setup.installingGoIos',
   ffmpeg: 'setup.installingFfmpeg',
+  axe: 'setup.installingAxe',
   mount: 'setup.preparingIphone',
   androidDrivers: 'setup.openingPage',
   appleDevices: 'setup.openingPage',
@@ -71,7 +73,7 @@ export function SetupPanel({ report, checking, running, error, notice, onCheck, 
 
   function installOption(action, available, status) {
     if (available) return <Button size="sm" disabled={busy} onClick={() => onAction(action)}>
-      {t(action === 'goIos' ? 'setup.installGoIos' : 'setup.installFfmpeg')}
+      {t(action === 'goIos' ? 'setup.installGoIos' : action === 'axe' ? 'setup.installAxe' : 'setup.installFfmpeg')}
     </Button>
     if (status === 'optional' || status === 'outdated') return <Guide name={action}>{t('setup.download')}</Guide>
   }
@@ -146,6 +148,8 @@ export function SetupPanel({ report, checking, running, error, notice, onCheck, 
           action={installOption('goIos', report.ios.canInstallGoIos, report.ios.goIos)} />
         <Requirement name={t('setup.ffmpeg')} status={report.ios.ffmpeg} t={t}
           action={installOption('ffmpeg', report.ios.canInstallFfmpeg, report.ios.ffmpeg)} />
+        {report.ios.axe && <Requirement name={t('setup.axe')} status={report.ios.axe} t={t}
+          action={installOption('axe', report.ios.canInstallAxe, report.ios.axe)} />}
       </ul>
     </> : harmonyReport ? <>
       {harmonyTargets.length > 1 && <div className="mdp-setup-actions">

@@ -12,7 +12,7 @@ import {
   HomeIcon, LayersIcon, MenuIcon, RecentAppsIcon, RefreshIcon, SettingsIcon, TrashIcon, WarningIcon,
 } from './icons.jsx'
 import { hidUsage, inputQueue } from './input.js'
-import { androidLayout, harmonyLayout, hitLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
+import { androidLayout, harmonyLayout, hitLayout, iosSimulatorLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
 import { PreviewGlyph } from './preview-glyph.jsx'
 import { LOCALE_NS, defaultT, displayDeviceName, en, localizeMessage, zh } from './locales.js'
 import { SetupPanel } from './setup-panel.jsx'
@@ -583,7 +583,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     layoutCapture.current = abort
     setLayoutLoading(true)
     try {
-      const { format: layoutFormat, xml, tree, picture, mime } = await json('/sessions/' + info.id + '/layout', { signal: abort.signal }, tRef.current)
+      const { format: layoutFormat, xml, tree, points, picture, mime } = await json('/sessions/' + info.id + '/layout', { signal: abort.signal }, tRef.current)
       if (abort.signal.aborted) return
       const binary = atob(picture)
       const bytes = new Uint8Array(binary.length)
@@ -597,7 +597,9 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
         }
         const nodes = layoutFormat === 'harmony'
           ? harmonyLayout(tree, bitmap.width, bitmap.height, tRef.current)
-          : androidLayout(xml, bitmap.width, bitmap.height, tRef.current)
+          : layoutFormat === 'ios-simulator'
+            ? iosSimulatorLayout(tree, points?.width || bitmap.width, points?.height || bitmap.height, tRef.current)
+            : androidLayout(xml, bitmap.width, bitmap.height, tRef.current)
         setLayout(nodes)
         setLayoutStatus(nodes.length ? '' : tRef.current('layout.empty'))
       } finally { bitmap.close() }
@@ -788,7 +790,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
 
   useEffect(() => {
     if (!tab.visible || !REFRESHING_SNAPSHOTS.has(connected?.mode) || marking) return
-    const interval = connected?.mode === 'harmony' ? 300 : 800
+    const interval = connected?.mode === 'harmony' ? 300 : (connected?.mode === 'simulator' && connected?.input ? 400 : 800)
     let running = true
     let timer
     async function tick() {
@@ -829,7 +831,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       if (pressed) keys.current.set(event.code, usage)
       else keys.current.delete(event.code)
       queue?.push({ kind: 'hid', usages: [...keys.current.values()] })
-    } else if (pressed && (connected.mode === 'scrcpy' || connected.mode === 'harmony')) {
+    } else if (pressed && (connected.mode === 'scrcpy' || connected.mode === 'harmony' || connected.mode === 'simulator')) {
       const supported = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Tab', 'Backspace', 'Delete', 'Escape']
       if (supported.includes(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.preventDefault()
@@ -890,7 +892,8 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
 
   const selected = inventory.devices.find(device => device.id === choice)
   const still = SNAPSHOT_MODES.has(connected?.mode)
-  const canControl = !marking && ready && !!connected && (!still || connected.mode === 'wda' || connected.mode === 'harmony')
+  const canControl = !marking && ready && !!connected &&
+    (connected.input !== undefined ? connected.input : (!still || connected.mode === 'wda' || connected.mode === 'harmony'))
   const pending = busy || (!!connected && !ready)
   const activity = marking ? t('activity.frozen') : pending ? t('activity.connecting') : connected && ready ? (still ? t('activity.snapshot') : t('activity.live')) : ''
   const activityState = marking ? 'idle' : pending ? 'ongoing' : still ? 'idle' : activity ? 'done' : undefined
@@ -1028,7 +1031,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
         </footer>
       </aside>}
     </div>
-    {canControl && (connected.mode === 'scrcpy' || connected.mode === 'harmony') && <form className="mdp-textbar" onSubmit={event => {
+    {canControl && (connected.mode === 'scrcpy' || connected.mode === 'harmony' || connected.mode === 'simulator') && <form className="mdp-textbar" onSubmit={event => {
       event.preventDefault()
       if (!text) return
       operation.current?.queue?.push({ kind: 'text', text })
