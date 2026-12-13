@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.7
+
+- Adds HarmonyOS NEXT / OpenHarmony (`hdc`) environment capability detection in Environment Setup (detecting `hdc`, device connection, `snapshot_display` / `uitest screenCap`, `uitest uiInput`, `uitest dumpLayout`, `hdc file recv`, and `hdc fport`).
+- Adds HarmonyOS device discovery, continuous frame preview, touch/long-press/swipe/key/text input, ArkUI JSON layout tree snapping, screenshot/frame recording, and device file browsing/download.
+
 ## 0.1.0-alpha.6
 
 - Compacts the preview header by merging device navigation buttons into the action bar as tooltipped icon controls and tightening toolbar and stage spacing so the device screen gets more vertical space.
