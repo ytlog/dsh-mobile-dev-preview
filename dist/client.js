@@ -2677,7 +2677,7 @@ async function monitorVideo(info, request2, signal, paint, onFormat, onError, t 
     if (!response.ok) throw new Error((await response.json()).error);
     const reader = new ByteReader(response.body);
     try {
-      if (info.mode === "scrcpy") await androidVideo(reader, decoder, onFormat, t);
+      if (info.mode === "scrcpy" || info.mode === "simulator-stream") await androidVideo(reader, decoder, onFormat, t);
       else await iphoneVideo(reader, decoder, onFormat, initialConfig, t);
     } finally {
       await reader.close();
@@ -3474,7 +3474,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   }, [marks, marking, hovered, activeMark, pendingMark]);
   (0, import_react7.useEffect)(() => {
     if (!tab.visible || !REFRESHING_SNAPSHOTS.has(connected?.mode) || marking) return;
-    const interval = connected?.mode === "harmony" ? 120 : connected?.mode === "simulator" && connected?.input ? 400 : 800;
+    const interval = connected?.mode === "harmony" ? 120 : connected?.mode === "simulator" && connected?.input ? 150 : 800;
     let running = true;
     let timer;
     async function tick() {
@@ -3515,7 +3515,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       if (pressed) keys.current.set(event.code, usage);
       else keys.current.delete(event.code);
       queue?.push({ kind: "hid", usages: [...keys.current.values()] });
-    } else if (pressed && (connected.mode === "scrcpy" || connected.mode === "harmony" || connected.mode === "harmony-stream" || connected.mode === "simulator")) {
+    } else if (pressed && (connected.mode === "scrcpy" || connected.mode === "harmony" || connected.mode === "harmony-stream" || connected.mode === "simulator" || connected.mode === "simulator-stream")) {
       const supported = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Tab", "Backspace", "Delete", "Escape"];
       if (supported.includes(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.preventDefault();
@@ -3766,7 +3766,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
         }
       }
     }
-  )), mark.note && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-annotation-note", title: mark.note }, mark.note)))) : !pendingMark && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-inspector-empty" }, /* @__PURE__ */ import_react7.default.createElement(EditIcon, { size: 18 }), /* @__PURE__ */ import_react7.default.createElement("span", null, t("inspector.empty")))), /* @__PURE__ */ import_react7.default.createElement("footer", { className: "mdp-footer" }, status && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-status", role: "status" }, status), /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-footer-actions" }, /* @__PURE__ */ import_react7.default.createElement(ToolButton, { label: t("inspector.exportPng"), icon: /* @__PURE__ */ import_react7.default.createElement(DownloadIcon, { size: 15 }), onClick: () => exportAnnotations("export") }), /* @__PURE__ */ import_react7.default.createElement(ToolButton, { label: t("inspector.copyNotes"), icon: /* @__PURE__ */ import_react7.default.createElement(CopyIcon, { size: 15 }), onClick: () => exportAnnotations("copy") }))))), canControl && (connected.mode === "scrcpy" || connected.mode === "harmony" || connected.mode === "harmony-stream" || connected.mode === "simulator") && /* @__PURE__ */ import_react7.default.createElement("form", { className: "mdp-textbar", onSubmit: (event) => {
+  )), mark.note && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-annotation-note", title: mark.note }, mark.note)))) : !pendingMark && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-inspector-empty" }, /* @__PURE__ */ import_react7.default.createElement(EditIcon, { size: 18 }), /* @__PURE__ */ import_react7.default.createElement("span", null, t("inspector.empty")))), /* @__PURE__ */ import_react7.default.createElement("footer", { className: "mdp-footer" }, status && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-status", role: "status" }, status), /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-footer-actions" }, /* @__PURE__ */ import_react7.default.createElement(ToolButton, { label: t("inspector.exportPng"), icon: /* @__PURE__ */ import_react7.default.createElement(DownloadIcon, { size: 15 }), onClick: () => exportAnnotations("export") }), /* @__PURE__ */ import_react7.default.createElement(ToolButton, { label: t("inspector.copyNotes"), icon: /* @__PURE__ */ import_react7.default.createElement(CopyIcon, { size: 15 }), onClick: () => exportAnnotations("copy") }))))), canControl && (connected.mode === "scrcpy" || connected.mode === "harmony" || connected.mode === "harmony-stream" || connected.mode === "simulator" || connected.mode === "simulator-stream") && /* @__PURE__ */ import_react7.default.createElement("form", { className: "mdp-textbar", onSubmit: (event) => {
     event.preventDefault();
     if (!text) return;
     operation.current?.queue?.push({ kind: "text", text });

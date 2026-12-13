@@ -232,7 +232,7 @@ export async function monitorVideo(info, request, signal, paint, onFormat, onErr
     if (!response.ok) throw new Error((await response.json()).error)
     const reader = new ByteReader(response.body)
     try {
-      if (info.mode === 'scrcpy') await androidVideo(reader, decoder, onFormat, t)
+      if (info.mode === 'scrcpy' || info.mode === 'simulator-stream') await androidVideo(reader, decoder, onFormat, t)
       else await iphoneVideo(reader, decoder, onFormat, initialConfig, t)
     } finally {
       await reader.close()

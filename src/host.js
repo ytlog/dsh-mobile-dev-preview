@@ -145,7 +145,7 @@ export function createMobileHost(config = {}) {
       const forceSnapshot = snapshot && device.platform === 'ios'
       const connection = device.platform === 'harmony'
         ? await startHarmony(device, config, abort.signal)
-        : device.simulator ? startSimulator(device, config) : forceSnapshot ? {
+        : device.simulator ? await startSimulator(device, config, abort.signal) : forceSnapshot ? {
           mode: 'snapshot', screenshot: signal => iphoneScreenshot(device, config, signal), close() {},
         } : device.platform === 'ios' && config.wdaTargets[device.serial]
           ? await startWda(config.wdaTargets[device.serial], abort.signal)

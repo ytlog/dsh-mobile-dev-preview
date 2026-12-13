@@ -752,11 +752,11 @@ if (args.includes('displays')) {
 `, { mode: 0o700 })
 
       const udid = '00000000-0000-4000-8000-000000000001'
-      const plain = startSimulator({ serial: udid }, { axePath: join(directory, 'missing'), toolsDir: directory })
+      const plain = await startSimulator({ serial: udid }, { axePath: join(directory, 'missing'), toolsDir: directory, simulatorStream: false })
       assert.equal(plain.mode, 'simulator')
       assert.equal(plain.input, undefined)
 
-      const interactive = startSimulator({ serial: udid }, { axePath: binary, toolsDir: directory })
+      const interactive = await startSimulator({ serial: udid }, { axePath: binary, toolsDir: directory, simulatorStream: false })
       assert.equal(interactive.mode, 'simulator')
       assert.deepEqual(interactive.buttons, Object.keys(simulatorButtons))
       assert.equal(typeof interactive.input, 'function')
@@ -766,7 +766,7 @@ if (args.includes('displays')) {
       await interactive.input({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.5, width: 1206, height: 2622 })
       await interactive.input({ kind: 'key', key: 'Home' })
       await interactive.input({ kind: 'text', text: 'hello' })
-      interactive.close()
+      await interactive.close()
 
       const logged = (await readFile(log, 'utf8')).trim().split('\n').map(line => JSON.parse(line))
       assert.ok(logged.some(args => args[0] === 'tap' && args.includes('201') && args.includes('437')))
@@ -1057,6 +1057,60 @@ if (args.join(' ') === 'list targets -v') {
       await host.close()
       await new Promise(resolve => relay.close(resolve))
       await new Promise(resolve => agentServer.close(resolve))
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+
+test('startSimulator uses persistent axe serve for live touch down/move/up and parses screen ids',
+  { skip: process.platform !== 'darwin' }, async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mobile-sim-serve-'))
+    const binary = join(directory, 'axe')
+    const log = join(directory, 'serve.jsonl')
+    try {
+      await writeFile(binary, `#!${process.execPath}\n` + `
+const { appendFileSync } = require('node:fs')
+const readline = require('node:readline')
+const args = process.argv.slice(2)
+if (args[0] !== 'serve') process.exit(1)
+process.stdout.write(JSON.stringify({ command: 'serve', data: { result: { ready: true } }, didError: false }) + '\\n')
+const rl = readline.createInterface({ input: process.stdin })
+rl.on('line', line => {
+  appendFileSync(${JSON.stringify(log)}, JSON.stringify(line) + '\\n')
+  if (line === 'displays') {
+    process.stdout.write(JSON.stringify({
+      command: 'displays',
+      data: { result: { activeScreen: { width: 402, height: 874, scale: 3, id: 1, uuid: 'screen-uuid-1' } } },
+      didError: false,
+    }) + '\\n')
+  } else if (line.startsWith('touch ') && line.includes('--down') && !line.includes('--contact-token')) {
+    process.stdout.write(JSON.stringify({
+      command: 'touch',
+      data: { result: { outcome: 'completed', token: 'tok-42' } },
+      didError: false,
+    }) + '\\n')
+  } else {
+    process.stdout.write(JSON.stringify({ command: 'ok', data: { result: {} }, didError: false }) + '\\n')
+  }
+})
+`, { mode: 0o700 })
+
+      const udid = '00000000-0000-4000-8000-000000000001'
+      const sim = await startSimulator({ serial: udid }, { axePath: binary, toolsDir: directory, simulatorStream: false })
+      await sim.input({ kind: 'pointer', phase: 'down', x: 0.5, y: 0.5, width: 662, height: 1440 })
+      await sim.input({ kind: 'pointer', phase: 'move', x: 0.25, y: 0.5, width: 662, height: 1440 })
+      await sim.input({ kind: 'pointer', phase: 'up', x: 0.25, y: 0.5, width: 662, height: 1440 })
+      await sim.input({ kind: 'key', key: 'Home' })
+      await sim.close()
+
+      const lines = (await readFile(log, 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+      assert.deepEqual(lines, [
+        'displays',
+        'touch -x 201 -y 437 --down --input-mode selected --screen-id 1 --screen-uuid screen-uuid-1',
+        'touch -x 101 -y 437 --down --input-mode selected --screen-id 1 --screen-uuid screen-uuid-1 --contact-token tok-42',
+        'touch -x 101 -y 437 --up --input-mode selected --screen-id 1 --screen-uuid screen-uuid-1 --contact-token tok-42',
+        'button home',
+      ])
+    } finally {
       await rm(directory, { recursive: true, force: true })
     }
   })

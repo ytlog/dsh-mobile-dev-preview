@@ -1,13 +1,16 @@
+import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { accessSync, constants } from 'node:fs'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rename, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { basename, dirname, isAbsolute, join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { simulatorButtons } from './device-commands.js'
 import { axePath, command, executable } from './process.js'
 import { managedPaths } from './tool-paths.js'
 
 const XCRUN = '/usr/bin/xcrun'
+const CLANG = '/usr/bin/clang'
+const STREAM_SOURCE = join(dirname(fileURLToPath(import.meta.url)), 'ios-sim-stream.m')
 const IOS_RUNTIME = /^com\.apple\.CoreSimulator\.SimRuntime\.iOS-(\d+(?:-\d+)*)$/u
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/iu
 const SIMULATOR_KEYS = Object.freeze({
@@ -23,6 +26,7 @@ const SIMULATOR_KEYS = Object.freeze({
 })
 
 const clampPoint = (ratio, size) => Math.max(0, Math.min(size, Math.round(ratio * size)))
+let buildPromise
 
 export function bootedIosSimulators(inventory) {
   return Object.entries(inventory.devices ?? {}).flatMap(([runtime, devices]) => {
@@ -51,7 +55,8 @@ export async function simulatorDevices() {
 }
 
 export function parseAxeVersion(output) {
-  return String(output || '').trim().match(/v?(\d+\.\d+(?:\.\d+)?[a-z0-9._-]*)/i)?.[1] || undefined
+  const text = String(output || '')
+  return text.match(/\bv?(\d+\.\d+(?:\.\d+)?)\b/i)?.[1] || undefined
 }
 
 export function parseAxeDisplays(output) {
@@ -61,11 +66,95 @@ export function parseAxeDisplays(output) {
     const parsed = JSON.parse(text)
     const screen = parsed?.data?.result?.activeScreen
     if (screen?.width > 0 && screen?.height > 0) {
-      return { width: Number(screen.width), height: Number(screen.height), scale: Number(screen.scale) || undefined }
+      return {
+        width: Number(screen.width),
+        height: Number(screen.height),
+        scale: Number(screen.scale) || undefined,
+        ...(screen.id !== undefined ? { id: Number(screen.id) } : {}),
+        ...(typeof screen.uuid === 'string' && screen.uuid ? { uuid: screen.uuid } : {}),
+      }
     }
   } catch {}
   const match = text.match(/(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\s*pt/i)
   if (match) return { width: Number(match[1]), height: Number(match[2]) }
+}
+
+async function axeVersion(axe, signal) {
+  if (!axe) return undefined
+  try {
+    const { stdout, stderr } = await command(axe, ['--version'], { signal, timeout: 3000 })
+    return parseAxeVersion(stdout || stderr)
+  } catch {
+    signal?.throwIfAborted()
+  }
+}
+
+export async function simulatorCapabilities(config = {}, { target: requestedTarget, signal } = {}) {
+  if (process.platform !== 'darwin') return undefined
+  const hasSimctl = !!executable(XCRUN)
+  const axe = axePath(config)
+  const managedAxe = managedPaths(config).axe
+  const axeStatus = axe ? (axe === managedAxe ? 'managed' : 'existing') : 'optional'
+  const [devices, version] = await Promise.all([
+    hasSimctl ? simulatorDevices() : [],
+    axeVersion(axe, signal),
+  ])
+  const targets = devices.map(device => ({
+    serial: device.serial,
+    name: device.name,
+    version: device.version,
+    state: device.state,
+  }))
+  const selected = (requestedTarget && targets.find(entry => entry.serial === requestedTarget)) || targets[0]
+  if (!hasSimctl) {
+    return {
+      simctl: 'missing',
+      axe: axeStatus,
+      axeVersion: version,
+      device: 'pending',
+      target: undefined,
+      targets: [],
+      capabilities: { snapshot: 'unavailable', input: 'pending', layout: 'pending', files: 'unavailable' },
+      details: {},
+    }
+  }
+  if (!selected) {
+    return {
+      simctl: 'existing',
+      axe: axeStatus,
+      axeVersion: version,
+      device: 'pending',
+      target: undefined,
+      targets: [],
+      capabilities: { snapshot: 'pending', input: 'pending', layout: 'pending', files: 'pending' },
+      details: {},
+    }
+  }
+  let points
+  if (axe) {
+    try {
+      const { stdout } = await command(axe, ['--output', 'json', 'displays', '--udid', selected.serial],
+        { signal, timeout: 4000 })
+      points = parseAxeDisplays(stdout)
+    } catch {
+      signal?.throwIfAborted()
+    }
+  }
+  return {
+    simctl: 'existing',
+    axe: axeStatus,
+    axeVersion: version,
+    device: 'existing',
+    target: selected,
+    targets,
+    capabilities: {
+      snapshot: 'existing',
+      input: axe ? 'existing' : 'optional',
+      layout: axe ? 'existing' : 'optional',
+      files: 'existing',
+    },
+    details: { points },
+  }
 }
 
 export function simulatorInputArgs(input, down, screen, serial) {
@@ -117,169 +206,294 @@ function pbcopy(serial, text, signal) {
   })
 }
 
-async function simctlAvailable(signal) {
-  if (process.platform !== 'darwin' || !executable(XCRUN)) return false
-  try {
-    await command(XCRUN, ['simctl', 'help'], { signal, timeout: 2500 })
-    return true
-  } catch {
-    signal?.throwIfAborted()
-    return false
-  }
-}
-
-async function simulatorMediaReadable(serial, signal) {
-  try {
-    const { stdout } = await command(XCRUN, ['simctl', 'getenv', serial, 'HOME'], { signal, timeout: 3000 })
-    const data = stdout.trim()
-    if (!isAbsolute(data) || basename(data) !== 'data' || basename(dirname(data)).toLowerCase() !== serial.toLowerCase()) {
-      return false
-    }
-    const media = join(data, 'Media')
-    const info = await stat(media)
-    if (!info.isDirectory()) return false
-    accessSync(media, constants.R_OK | constants.X_OK)
-    return true
-  } catch {
-    signal?.throwIfAborted()
-    return false
-  }
-}
-
-async function axeVersion(axe, signal) {
-  if (!axe) return undefined
-  try {
-    const { stdout, stderr } = await command(axe, ['--version'], { signal, timeout: 3000 })
-    return parseAxeVersion(stdout || stderr)
-  } catch {
-    signal?.throwIfAborted()
-    return undefined
-  }
-}
-
-export async function simulatorCapabilities(config = {}, { target: requestedTarget, signal } = {}) {
+async function ensureSimStreamBinary(config, signal) {
   if (process.platform !== 'darwin') return undefined
-  const paths = managedPaths(config)
-  const axe = axePath(config)
-  const [hasSimctl, targets, version] = await Promise.all([
-    simctlAvailable(signal),
-    simulatorDevices(),
-    axeVersion(axe, signal),
-  ])
+  const clang = executable(CLANG) || executable('clang')
+  if (!clang) return undefined
+  const source = await readFile(STREAM_SOURCE, { signal }).catch(() => undefined)
+  if (!source) return undefined
+  const hash = createHash('sha256').update(source).digest('hex').slice(0, 12)
+  const cacheDir = managedPaths(config).root
+  const target = join(cacheDir, `ios-sim-stream-${hash}`)
+  try {
+    const info = await stat(target)
+    if (info.isFile() && info.size > 0) return target
+  } catch {}
 
-  const axeStatus = axe ? (axe === paths.axe ? 'managed' : 'existing') : 'optional'
-  const selected = (requestedTarget && targets.find(entry => entry.serial === requestedTarget)) || targets[0]
+  if (!buildPromise) {
+    buildPromise = (async () => {
+      let destDir = cacheDir
+      try {
+        await mkdir(destDir, { recursive: true })
+      } catch {
+        destDir = tmpdir()
+      }
+      const outPath = join(destDir, `ios-sim-stream-${hash}`)
+      try {
+        const info = await stat(outPath)
+        if (info.isFile() && info.size > 0) return outPath
+      } catch {}
+      const staging = join(destDir, `ios-sim-stream-${hash}-${process.pid}-${Date.now()}`)
+      try {
+        await command(clang, [
+          '-O2', '-fobjc-arc',
+          '-framework', 'Foundation',
+          '-framework', 'CoreGraphics',
+          '-framework', 'IOSurface',
+          '-framework', 'CoreVideo',
+          '-framework', 'CoreMedia',
+          '-framework', 'VideoToolbox',
+          STREAM_SOURCE, '-o', staging,
+        ], { timeout: 20000 })
+        await chmod(staging, 0o755)
+        await rename(staging, outPath).catch(async () => {
+          await rm(staging, { force: true }).catch(() => {})
+        })
+        return outPath
+      } catch {
+        await rm(staging, { force: true }).catch(() => {})
+        return undefined
+      }
+    })().finally(() => { buildPromise = undefined })
+  }
+  return buildPromise
+}
 
-  if (!hasSimctl) {
-    return {
-      simctl: 'missing',
-      axe: axeStatus,
-      axeVersion: version,
-      device: 'pending',
-      target: undefined,
-      targets: [],
-      capabilities: {
-        snapshot: 'pending',
-        input: axe ? 'pending' : 'optional',
-        layout: axe ? 'pending' : 'optional',
-        files: 'pending',
-      },
-      details: {},
-    }
+async function startSimulatorStream(serial, config, signal) {
+  if (process.platform !== 'darwin' || config.simulatorStream === false) return null
+  const binary = await ensureSimStreamBinary(config, signal)
+  if (!binary) return null
+  signal?.throwIfAborted()
+
+  const child = spawn(binary, [serial], { stdio: ['ignore', 'pipe', 'pipe'] })
+  const stopped = new Promise(resolve => child.once('close', resolve))
+
+  function stop() {
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM')
   }
 
-  if (!selected) {
+  try {
+    await new Promise((resolve, reject) => {
+      let settled = false
+      let initial = Buffer.alloc(0)
+      const timer = setTimeout(() => fail(new Error('iOS 模拟器视频流启动超时。')), 2500)
+      const onAbort = () => fail(signal.reason || new Error('预览请求已取消。'))
+      signal?.addEventListener('abort', onAbort, { once: true })
+
+      function cleanup() {
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', onAbort)
+        child.stdout.off('data', onData)
+        child.off('error', onError)
+        child.off('close', onClose)
+      }
+      function fail(error) {
+        if (settled) return
+        settled = true
+        cleanup()
+        reject(error)
+      }
+      function onError(error) { fail(error) }
+      function onClose() { fail(new Error('iOS 模拟器视频流进程已退出。')) }
+      function onData(chunk) {
+        initial = initial.length ? Buffer.concat([initial, chunk]) : chunk
+        if (initial.length < 4) return
+        if (initial.subarray(0, 4).toString('ascii') !== 'h264') {
+          fail(new Error('iOS 模拟器未输出 H.264 流。'))
+          return
+        }
+        settled = true
+        cleanup()
+        child.stdout.pause()
+        child.stdout.unshift(initial)
+        resolve()
+      }
+
+      child.stdout.on('data', onData)
+      child.once('error', onError)
+      child.once('close', onClose)
+    })
+
     return {
-      simctl: 'existing',
-      axe: axeStatus,
-      axeVersion: version,
-      device: 'pending',
-      target: undefined,
-      targets,
-      capabilities: {
-        snapshot: 'pending',
-        input: axe ? 'pending' : 'optional',
-        layout: axe ? 'pending' : 'optional',
-        files: 'pending',
+      video: child.stdout,
+      ended: stopped,
+      async close() {
+        stop()
+        child.stdout.destroy()
+        await Promise.race([stopped, new Promise(resolve => setTimeout(resolve, 600))])
       },
-      details: {},
     }
+  } catch {
+    stop()
+    signal?.throwIfAborted()
+    return null
+  }
+}
+
+async function startAxeServe(axe, serial, signal) {
+  const child = spawn(axe, ['serve', '--udid', serial], { stdio: ['pipe', 'pipe', 'pipe'] })
+  let buffer = ''
+  let pending
+  let closed = false
+
+  function failPending(error) {
+    if (!pending) return
+    const current = pending
+    pending = undefined
+    clearTimeout(current.timer)
+    current.reject(error)
   }
 
-  const [mediaOk, display, layoutOk] = await Promise.all([
-    simulatorMediaReadable(selected.serial, signal),
-    axe ? command(axe, ['--output', 'json', 'displays', '--udid', selected.serial], { signal, timeout: 4500 })
-      .then(({ stdout }) => parseAxeDisplays(stdout))
-      .catch(() => undefined) : undefined,
-    axe ? command(axe, ['describe-ui', '--minimal-keys', '--udid', selected.serial],
-      { signal, timeout: 8000, maxBuffer: 8 * 1024 * 1024 })
-      .then(({ stdout }) => {
-        const parsed = JSON.parse(stdout)
-        return Array.isArray(parsed) ? parsed.length > 0 : !!(parsed && typeof parsed === 'object')
-      })
-      .catch(() => false) : false,
-  ])
+  function close() {
+    if (closed) return
+    closed = true
+    failPending(new Error('AXe serve 已关闭。'))
+    try { child.stdin.end() } catch {}
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGTERM')
+  }
+
+  function pump() {
+    if (!pending) return
+    const newline = buffer.indexOf('\n')
+    if (newline < 0) return
+    const line = buffer.slice(0, newline).trim()
+    buffer = buffer.slice(newline + 1)
+    if (!line) { pump(); return }
+    const current = pending
+    pending = undefined
+    clearTimeout(current.timer)
+    current.resolve(line)
+  }
+
+  child.stdout.on('data', chunk => {
+    buffer += chunk.toString('utf8')
+    pump()
+  })
+  child.on('error', error => {
+    closed = true
+    failPending(error)
+  })
+  child.on('close', () => {
+    closed = true
+    failPending(new Error('AXe serve 已退出。'))
+  })
+
+  function readLine(timeoutMs = 3000) {
+    return new Promise((resolve, reject) => {
+      if (closed) return reject(new Error('AXe serve 未运行。'))
+      const timer = setTimeout(() => {
+        if (pending) {
+          const current = pending
+          pending = undefined
+          current.reject(new Error('AXe serve 响应超时。'))
+        }
+      }, timeoutMs)
+      pending = { resolve, reject, timer }
+      pump()
+    })
+  }
+
+  try {
+    const onAbort = () => close()
+    signal?.addEventListener('abort', onAbort, { once: true })
+    let readyLine
+    try {
+      readyLine = await readLine(2500)
+    } finally {
+      signal?.removeEventListener('abort', onAbort)
+    }
+    const ready = JSON.parse(readyLine)
+    if (ready?.didError || !ready?.data?.result?.ready) {
+      close()
+      return null
+    }
+  } catch {
+    close()
+    return null
+  }
+
+  let queue = Promise.resolve()
+  function runLine(line, timeoutMs = 6000) {
+    const task = queue.catch(() => {}).then(async () => {
+      if (closed) throw new Error('AXe serve 已关闭。')
+      child.stdin.write(line + '\n')
+      const raw = await readLine(timeoutMs)
+      const parsed = JSON.parse(raw)
+      if (parsed?.didError) throw new Error(parsed.error?.message || 'AXe 命令执行失败。')
+      return parsed
+    })
+    queue = task
+    return task
+  }
 
   return {
-    simctl: 'existing',
-    axe: axeStatus,
-    axeVersion: version,
-    device: 'existing',
-    target: {
-      serial: selected.serial,
-      name: selected.name,
-      version: selected.version,
-    },
-    targets: targets.map(({ serial, name, version: osVersion }) => ({ serial, name, version: osVersion })),
-    capabilities: {
-      snapshot: 'existing',
-      input: axe ? (display ? 'existing' : 'unavailable') : 'optional',
-      layout: axe ? (layoutOk ? 'existing' : 'unavailable') : 'optional',
-      files: mediaOk ? 'existing' : 'unavailable',
-    },
-    details: {
-      points: display ? { width: display.width, height: display.height, scale: display.scale } : undefined,
-    },
+    get alive() { return !closed },
+    runLine,
+    close,
   }
 }
 
-export function startSimulator(device, config = {}) {
+export async function startSimulator(device, config = {}, signal) {
   const axe = axePath(config)
   let activeDown
+  let activeTouch
   let cachedScreen
 
-  async function screenshot(signal) {
+  const [stream, serve] = await Promise.all([
+    startSimulatorStream(device.serial, config, signal),
+    axe ? startAxeServe(axe, device.serial, signal) : null,
+  ])
+
+  async function screenshot(requestSignal) {
     const directory = await mkdtemp(join(tmpdir(), 'dsh-simulator-'))
     const picture = join(directory, 'screen.png')
     try {
       await command(XCRUN, ['simctl', 'io', device.serial, 'screenshot', '--type=png', picture],
-        { signal, timeout: 4500 })
-      return await readFile(picture, { signal })
+        { signal: requestSignal, timeout: 4500 })
+      return await readFile(picture, { signal: requestSignal })
     } catch {
-      signal?.throwIfAborted()
+      requestSignal?.throwIfAborted()
       throw new Error('无法读取 iOS 模拟器画面。请确认模拟器仍在运行。')
     } finally { await rm(directory, { recursive: true, force: true }) }
   }
 
-  async function readDisplay(signal, expectedAspect) {
+  async function readDisplay(requestSignal, expectedAspect) {
     if (cachedScreen && expectedAspect) {
       const sameOrientation = (cachedScreen.width > cachedScreen.height) === (expectedAspect > 1)
       if (sameOrientation) return cachedScreen
     } else if (cachedScreen && !expectedAspect) {
       return cachedScreen
     }
+    if (serve?.alive) {
+      try {
+        const result = await serve.runLine('displays', 4000)
+        const screen = parseAxeDisplays(JSON.stringify(result))
+        if (screen) {
+          cachedScreen = screen
+          return screen
+        }
+      } catch {}
+    }
     const { stdout } = await command(axe, ['--output', 'json', 'displays', '--udid', device.serial],
-      { signal, timeout: 5000 })
+      { signal: requestSignal, timeout: 5000 })
     const screen = parseAxeDisplays(stdout)
     if (!screen) throw new Error('无法获取 iOS 模拟器屏幕尺寸。')
     cachedScreen = screen
     return screen
   }
 
+  async function close() {
+    activeDown = undefined
+    activeTouch = undefined
+    cachedScreen = undefined
+    serve?.close()
+    await stream?.close().catch(() => {})
+  }
+
   const base = {
-    mode: 'simulator',
-    screenshot,
-    close() { activeDown = undefined; cachedScreen = undefined },
+    mode: stream ? 'simulator-stream' : 'simulator',
+    ...(stream ? { video: stream.video, ended: stream.ended } : { screenshot }),
+    close,
   }
 
   if (!axe) return base
@@ -287,23 +501,23 @@ export function startSimulator(device, config = {}) {
   return {
     ...base,
     buttons: Object.keys(simulatorButtons),
-    async layout(signal) {
+    async layout(requestSignal) {
       let tree
       let screen
       try {
-        const [{ stdout }, display] = await Promise.all([
+        const [treePromise, display] = await Promise.all([
           command(axe, ['describe-ui', '--minimal-keys', '--udid', device.serial],
-            { signal, timeout: 12000, maxBuffer: 8 * 1024 * 1024 }),
-          readDisplay(signal).catch(() => undefined),
+            { signal: requestSignal, timeout: 12000, maxBuffer: 8 * 1024 * 1024 }),
+          readDisplay(requestSignal).catch(() => undefined),
         ])
-        tree = JSON.parse(stdout)
+        tree = JSON.parse(treePromise.stdout)
         screen = display
       } catch {
-        signal?.throwIfAborted()
+        requestSignal?.throwIfAborted()
         throw new Error('读取 iOS 模拟器布局超时或失败。')
       }
-      const picture = await screenshot(signal).catch(() => {
-        signal?.throwIfAborted()
+      const picture = await screenshot(requestSignal).catch(() => {
+        requestSignal?.throwIfAborted()
         throw new Error('无法取得用于核对布局的 iOS 模拟器画面。')
       })
       return {
@@ -318,15 +532,64 @@ export function startSimulator(device, config = {}) {
       if (value.kind === 'pointer') {
         if (value.phase === 'down') {
           activeDown = { ...value, at: Date.now() }
+          activeTouch = undefined
+          if (serve?.alive) {
+            try {
+              const screen = await readDisplay(undefined, value.width / value.height)
+              if (screen.id !== undefined && screen.uuid) {
+                const x = clampPoint(value.x, screen.width)
+                const y = clampPoint(value.y, screen.height)
+                const res = await serve.runLine(
+                  `touch -x ${x} -y ${y} --down --input-mode selected --screen-id ${screen.id} --screen-uuid ${screen.uuid}`,
+                  4000,
+                )
+                const token = res?.data?.result?.token
+                if (token) activeTouch = { token, screen }
+              }
+            } catch {}
+          }
           return
         }
-        if (value.phase === 'move') return
+        if (value.phase === 'move') {
+          if (activeTouch && serve?.alive) {
+            const { token, screen } = activeTouch
+            const x = clampPoint(value.x, screen.width)
+            const y = clampPoint(value.y, screen.height)
+            try {
+              await serve.runLine(
+                `touch -x ${x} -y ${y} --down --input-mode selected --screen-id ${screen.id} --screen-uuid ${screen.uuid} --contact-token ${token}`,
+                3000,
+              )
+            } catch {}
+          }
+          return
+        }
         const down = activeDown
+        const touch = activeTouch
         activeDown = undefined
+        activeTouch = undefined
+        if (touch && serve?.alive) {
+          const { token, screen } = touch
+          const x = clampPoint(value.x, screen.width)
+          const y = clampPoint(value.y, screen.height)
+          try {
+            await serve.runLine(
+              `touch -x ${x} -y ${y} --up --input-mode selected --screen-id ${screen.id} --screen-uuid ${screen.uuid} --contact-token ${token}`,
+              4000,
+            )
+            return
+          } catch {}
+        }
         if (!down) return
         const screen = await readDisplay(undefined, value.width / value.height)
         const args = simulatorInputArgs({ ...value, at: Date.now() }, down, screen, device.serial)
         if (!args) return
+        if (serve?.alive) {
+          try {
+            await serve.runLine(args.slice(0, -2).join(' '), 6000)
+            return
+          } catch {}
+        }
         try {
           await command(axe, args, { timeout: 6000 })
         } catch {
@@ -346,8 +609,12 @@ export function startSimulator(device, config = {}) {
         }
         try {
           await pbcopy(device.serial, cleaned)
-          await command(axe, ['key-combo', '--modifiers', '227', '--key', '25', '--udid', device.serial],
-            { timeout: 6000 })
+          if (serve?.alive) {
+            await serve.runLine('key-combo --modifiers 227 --key 25', 6000)
+          } else {
+            await command(axe, ['key-combo', '--modifiers', '227', '--key', '25', '--udid', device.serial],
+              { timeout: 6000 })
+          }
           return
         } catch {
           throw new Error('iOS 模拟器无法处理此文本输入。')
@@ -355,6 +622,12 @@ export function startSimulator(device, config = {}) {
       }
       const args = simulatorInputArgs(value, undefined, undefined, device.serial)
       if (!args) return
+      if (serve?.alive) {
+        try {
+          await serve.runLine(args.slice(0, -2).join(' '), 6000)
+          return
+        } catch {}
+      }
       try {
         await command(axe, args, { timeout: 6000 })
       } catch {
