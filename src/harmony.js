@@ -1,4 +1,22 @@
+import { randomBytes } from 'node:crypto'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { harmonyButtons } from './device-commands.js'
 import { command, hdcPath } from './process.js'
+
+const HARMONY_KEYS = Object.freeze({
+  ...harmonyButtons,
+  ArrowUp: '2012',
+  ArrowDown: '2013',
+  ArrowLeft: '2014',
+  ArrowRight: '2015',
+  Tab: '2049',
+  Enter: '2054',
+  Backspace: '2055',
+  Escape: '2070',
+  Delete: '2071',
+})
 
 const HARMONY_PROBE_SCRIPT = [
   'model=$(param get const.product.model 2>/dev/null) || model=""',
@@ -17,12 +35,26 @@ const HARMONY_PROBE_SCRIPT = [
   'printf "model=%s\\nversion=%s\\napi=%s\\nsnapshot=%s\\nuitest=%s\\ndumpLayout=%s\\nuiInput=%s\\nscreenCap=%s\\nfiles=%s\\n" "$model" "$version" "$api" "$snapshot" "$uitest" "$dump" "$uiinput" "$screencap" "$files"',
 ].join('; ')
 
+const DEVICE_META_SCRIPT = [
+  'model=$(param get const.product.model 2>/dev/null) || model=""',
+  'version=$(param get const.product.software.version 2>/dev/null) || version=""',
+  'if [ -z "$version" ]; then version=$(param get const.ohos.fullname 2>/dev/null) || version=""; fi',
+  'api=$(param get const.ohos.apiversion 2>/dev/null) || api=""',
+  'printf "model=%s\\nversion=%s\\napi=%s\\n" "$model" "$version" "$api"',
+].join('; ')
+
 const PENDING_CAPABILITIES = Object.freeze({
   snapshot: 'pending',
   uiInput: 'pending',
   dumpLayout: 'pending',
   files: 'pending',
 })
+
+const deviceMetaCache = new Map()
+const shellWord = word => "'" + word.replaceAll("'", "'\\''") + "'"
+const clampPixel = (ratio, size) => Math.max(0, Math.min(size - 1, Math.floor(ratio * size)))
+const isPng = buffer => buffer.length >= 24 && buffer.readBigUInt64BE(0) === 0x89504e470d0a1a0an
+const isJpeg = buffer => buffer.length >= 4 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
 
 function cleanParam(value) {
   const trimmed = String(value || '').trim()
@@ -107,6 +139,34 @@ export function parseHarmonyProbe(output) {
   }
 }
 
+export function harmonyInputCommand(input, down) {
+  if (input.kind === 'pointer') {
+    if (input.phase !== 'up' || !down) return null
+    const x1 = clampPixel(down.x, down.width)
+    const y1 = clampPixel(down.y, down.height)
+    const x2 = clampPixel(input.x, input.width)
+    const y2 = clampPixel(input.y, input.height)
+    const distance = Math.hypot(x2 - x1, y2 - y1)
+    const elapsed = Math.max(80, Math.min(1500, (input.at ?? Date.now()) - (down.at ?? Date.now())))
+    if (distance >= 12) {
+      const velocity = Math.max(400, Math.min(6000, Math.round((distance / elapsed) * 1000)))
+      return `uitest uiInput swipe ${x1} ${y1} ${x2} ${y2} ${velocity}`
+    }
+    if (elapsed >= 550) return `uitest uiInput longClick ${x1} ${y1}`
+    return `uitest uiInput click ${x1} ${y1}`
+  }
+  if (input.kind === 'key') {
+    if (!Object.hasOwn(HARMONY_KEYS, input.key)) throw new Error('该按键不受支持。')
+    return 'uitest uiInput keyEvent ' + HARMONY_KEYS[input.key]
+  }
+  if (input.kind === 'text') {
+    const cleaned = input.text.replaceAll('\0', '').replace(/[\r\n]+/g, ' ')
+    if (!cleaned) return null
+    return 'uitest uiInput text ' + shellWord(cleaned)
+  }
+  throw new Error('无法识别该设备输入。')
+}
+
 async function runHdcOutput(hdc, args, signal, timeout = 3500) {
   try {
     const { stdout, stderr } = await command(hdc, args, { signal, timeout })
@@ -135,6 +195,41 @@ async function hdcTargets(hdc, signal) {
   const parsed = parseHdcTargets(verbose)
   if (parsed.length || /^\s*\[?empty\]?(?:\s|$)/im.test(verbose)) return parsed
   return parseHdcTargets(await runHdcOutput(hdc, ['list', 'targets'], signal, 3500))
+}
+
+export async function harmonyDevices(config = {}, signal) {
+  const hdc = hdcPath(config)
+  if (!hdc) return []
+  const targets = await hdcTargets(hdc, signal)
+  const activeKeys = new Set(targets.filter(t => t.state === 'device').map(t => hdc + '\0' + t.serial))
+  for (const key of deviceMetaCache.keys()) {
+    if (key.startsWith(hdc + '\0') && !activeKeys.has(key)) deviceMetaCache.delete(key)
+  }
+  return Promise.all(targets.map(async target => {
+    let meta = {}
+    if (target.state === 'device') {
+      const cacheKey = hdc + '\0' + target.serial
+      meta = deviceMetaCache.get(cacheKey)
+      if (!meta) {
+        const output = await runHdcOutput(hdc, ['-t', target.serial, 'shell', DEVICE_META_SCRIPT], signal, 2500)
+        const parsed = parseHarmonyProbe(output)
+        meta = { model: parsed.model, apiVersion: parsed.apiVersion, osVersion: parsed.osVersion }
+        if (meta.model || meta.apiVersion || meta.osVersion) deviceMetaCache.set(cacheKey, meta)
+      }
+    }
+    const emulator = meta.model?.toLowerCase() === 'emulator'
+    const name = emulator ? 'HarmonyOS 模拟器' : (meta.model || 'HarmonyOS ' + target.serial)
+    const version = meta.apiVersion ? 'API ' + meta.apiVersion : undefined
+    return {
+      id: 'harmony:' + target.serial,
+      serial: target.serial,
+      name,
+      version,
+      platform: 'harmony',
+      simulator: emulator,
+      state: target.state,
+    }
+  }))
 }
 
 export async function harmonyCapabilities(config = {}, { target: requestedTarget, signal } = {}) {
@@ -213,5 +308,126 @@ export async function harmonyCapabilities(config = {}, { target: requestedTarget
       snapshotMethod,
       filesRoot: probe.filesRoot,
     },
+  }
+}
+
+export async function startHarmony(device, config = {}, signal) {
+  const hdc = hdcPath(config)
+  if (!hdc) throw new Error('找不到 HarmonyOS 的 hdc。请打开「环境配置」查看路径设置。')
+  signal?.throwIfAborted()
+  const sessionTag = randomBytes(4).toString('hex')
+  const remotePrefix = '/data/local/tmp/dsh-mobile-' + sessionTag
+  const localDir = await mkdtemp(join(tmpdir(), 'dsh-harmony-'))
+  const targetArgs = ['-t', device.serial]
+  const run = (args, options) => command(hdc, targetArgs.concat(args), options)
+  let useScreenCap = false
+  let activeDown
+  let closed
+  let sequence = 0
+
+  async function pullImage(kind, requestSignal) {
+    const id = ++sequence
+    const tryCapture = async (screenCap) => {
+      const ext = screenCap ? 'png' : 'jpeg'
+      const remote = `${remotePrefix}-${kind}.${ext}`
+      const local = join(localDir, `${kind}-${id}.${ext}`)
+      const captureCommand = screenCap
+        ? `uitest screenCap -p ${remote}`
+        : `snapshot_display -f ${remote}`
+      try {
+        await run(['shell', captureCommand], { signal: requestSignal, timeout: 6000 })
+        await run(['file', 'recv', remote, local], { signal: requestSignal, timeout: 6000 })
+        const picture = await readFile(local, { signal: requestSignal })
+        if (screenCap ? isPng(picture) : isJpeg(picture)) {
+          return { picture, mime: screenCap ? 'image/png' : 'image/jpeg' }
+        }
+        if (isPng(picture)) return { picture, mime: 'image/png' }
+        if (isJpeg(picture)) return { picture, mime: 'image/jpeg' }
+        throw new Error('invalid image')
+      } finally {
+        await rm(local, { force: true }).catch(() => {})
+      }
+    }
+    try {
+      return await tryCapture(useScreenCap)
+    } catch {
+      requestSignal?.throwIfAborted()
+      if (useScreenCap) throw new Error('无法读取鸿蒙设备画面。请确认设备已解锁且 hdc 连接正常。')
+      try {
+        const result = await tryCapture(true)
+        useScreenCap = true
+        return result
+      } catch {
+        requestSignal?.throwIfAborted()
+        throw new Error('无法读取鸿蒙设备画面。请确认设备已解锁且 hdc 连接正常。')
+      }
+    }
+  }
+
+  async function close() {
+    if (closed) return closed
+    closed = (async () => {
+      await run(['shell', `rm -f ${remotePrefix}-*`], { timeout: 3000 }).catch(() => {})
+      await rm(localDir, { recursive: true, force: true }).catch(() => {})
+    })()
+    return closed
+  }
+
+  return {
+    mode: 'harmony',
+    buttons: Object.keys(harmonyButtons),
+    async screenshot(requestSignal) {
+      return (await pullImage('frame', requestSignal)).picture
+    },
+    async layout(requestSignal) {
+      const id = ++sequence
+      const remoteJson = `${remotePrefix}-layout.json`
+      const localJson = join(localDir, `layout-${id}.json`)
+      let tree
+      try {
+        await run(['shell', `uitest dumpLayout -p ${remoteJson}`], { signal: requestSignal, timeout: 12000 })
+        await run(['file', 'recv', remoteJson, localJson], { signal: requestSignal, timeout: 8000 })
+        const raw = await readFile(localJson, { encoding: 'utf8', signal: requestSignal })
+        tree = JSON.parse(raw)
+        if (!tree || typeof tree !== 'object') throw new Error('invalid tree')
+      } catch {
+        requestSignal?.throwIfAborted()
+        throw new Error('读取鸿蒙布局超时或失败。')
+      } finally {
+        await rm(localJson, { force: true }).catch(() => {})
+      }
+      const { picture, mime } = await pullImage('layout', requestSignal).catch(() => {
+        requestSignal?.throwIfAborted()
+        throw new Error('无法取得用于核对布局的鸿蒙画面。')
+      })
+      return { format: 'harmony', tree, picture: picture.toString('base64'), mime }
+    },
+    async input(value) {
+      if (value.kind === 'pointer') {
+        if (value.phase === 'down') {
+          activeDown = { ...value, at: Date.now() }
+          return
+        }
+        if (value.phase === 'move') return
+        const down = activeDown
+        activeDown = undefined
+        const shellCommand = harmonyInputCommand({ ...value, at: Date.now() }, down)
+        if (!shellCommand) return
+        try {
+          await run(['shell', shellCommand], { timeout: 6000 })
+        } catch {
+          throw new Error('鸿蒙设备无法处理此触控操作。')
+        }
+        return
+      }
+      const shellCommand = harmonyInputCommand(value)
+      if (!shellCommand) return
+      try {
+        await run(['shell', shellCommand], { timeout: 6000 })
+      } catch {
+        throw new Error('鸿蒙设备无法处理此输入。')
+      }
+    },
+    close,
   }
 }

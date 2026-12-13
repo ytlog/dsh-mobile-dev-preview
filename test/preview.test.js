@@ -11,11 +11,11 @@ import { avcCodec } from '../src/client/video.js'
 import { createDraftAnnotations } from '../src/client/draft-annotations.js'
 import { drawAnnotationOverlay, drawLayoutGrid, notePosition, pointOnFrame, unrotate } from '../src/client/geometry.js'
 import { hidUsage, inputQueue } from '../src/client/input.js'
-import { hitLayout, parentElement, similarPixels } from '../src/client/layout.js'
+import { harmonyLayout, hitLayout, parentElement, similarPixels } from '../src/client/layout.js'
 import { createTranslator, displayDeviceName, displayFileRoot, en, localizeMessage, zh } from '../src/client/locales.js'
-import { androidButtons, iphoneButtons, shortcutKey } from '../src/device-commands.js'
+import { androidButtons, harmonyButtons, iphoneButtons, shortcutKey } from '../src/device-commands.js'
 import { filePath } from '../src/device-files.js'
-import { parseHarmonyProbe, parseHdcHelp, parseHdcTargets, parseHdcVersion } from '../src/harmony.js'
+import { harmonyInputCommand, parseHarmonyProbe, parseHdcHelp, parseHdcTargets, parseHdcVersion } from '../src/harmony.js'
 import { createMobileHost, validateInput } from '../src/host.js'
 import { ByteReader, coreDevicePackets, hevcConfigurationAnnexB, hevcSampleAnnexB } from '../src/packets.js'
 import { startWda, wdaTargets } from '../src/wda.js'
@@ -521,6 +521,163 @@ if (args[0] === '-v') {
     }
   })
 
+test('harmony input commands format click, longClick, swipe, keys and shell-safe text', () => {
+  const down = { kind: 'pointer', phase: 'down', x: 0.5, y: 0.25, width: 1000, height: 2000, at: 1000 }
+  assert.equal(harmonyInputCommand(down), null)
+  assert.equal(
+    harmonyInputCommand({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.25, width: 1000, height: 2000, at: 1120 }, down),
+    'uitest uiInput click 500 500',
+  )
+  assert.equal(
+    harmonyInputCommand({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.25, width: 1000, height: 2000, at: 1700 }, down),
+    'uitest uiInput longClick 500 500',
+  )
+  assert.equal(
+    harmonyInputCommand({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.75, width: 1000, height: 2000, at: 1500 }, down),
+    'uitest uiInput swipe 500 500 500 1500 2000',
+  )
+  assert.equal(harmonyInputCommand({ kind: 'key', key: 'Back' }), 'uitest uiInput keyEvent Back')
+  assert.equal(harmonyInputCommand({ kind: 'key', key: 'VolumeUp' }), 'uitest uiInput keyEvent 16')
+  assert.equal(harmonyInputCommand({ kind: 'key', key: 'Enter' }), 'uitest uiInput keyEvent 2054')
+  assert.throws(() => harmonyInputCommand({ kind: 'key', key: 'Menu' }))
+  assert.equal(harmonyInputCommand({ kind: 'text', text: "a'b\nc" }), "uitest uiInput text 'a'\\''b c'")
+  assert.equal(shortcutKey({ altKey: true, shiftKey: true, ctrlKey: false, metaKey: false, code: 'KeyB' },
+    Object.keys(harmonyButtons)), 'Back')
+})
+
+test('harmonyLayout parses ArkUI JSON tree, redacts passwords, and supports snapping', () => {
+  const tree = {
+    attributes: { bounds: '[0,0][1000,2000]', type: 'root' },
+    children: [
+      {
+        attributes: { bounds: '[100,200][900,800]', type: 'Column', id: 'card' },
+        children: [
+          { attributes: { bounds: '[150,300][450,420]', type: 'Button', key: 'submit_btn', text: '提交' }, children: [] },
+          { attributes: { bounds: '[150,460][850,560]', type: 'TextInput', id: 'pwd', text: 'secret', password: 'true' }, children: [] },
+        ],
+      },
+    ],
+  }
+  const nodes = harmonyLayout(tree, 1000, 2000)
+  assert.equal(nodes.length, 3)
+  const button = hitLayout(nodes, { x: 0.3, y: 0.18 }, { x: 0.02, y: 0.02 })
+  assert.equal(button.type, 'Button')
+  assert.equal(button.identifier, 'submit_btn')
+  assert.equal(button.label, '提交')
+  assert.equal(parentElement(button).identifier, 'card')
+  const pwd = nodes.find(node => node.identifier === 'pwd')
+  assert.equal(pwd.label, '')
+})
+
+test('harmony session supports preview, layout, touch/key/text input, and device files via hdc',
+  { skip: process.platform === 'win32' }, async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'mobile-harmony-session-'))
+    const binary = join(directory, 'hdc')
+    const log = join(directory, 'commands.jsonl')
+    const host = createMobileHost({ hdcPath: binary, toolsDir: directory })
+    try {
+      await writeFile(binary, `#!${process.execPath}\n` + `
+const { appendFileSync, writeFileSync } = require('node:fs')
+const args = process.argv.slice(2)
+appendFileSync(${JSON.stringify(log)}, JSON.stringify(args) + '\\n')
+if (args.join(' ') === 'list targets -v') {
+  console.log('127.0.0.1:5555\\tTCP\\tConnected\\tlocalhost')
+} else if (args[0] === '-t' && args[1] === '127.0.0.1:5555' && args[2] === 'shell') {
+  const cmd = args.slice(3).join(' ')
+  if (cmd.includes('const.product.model')) {
+    console.log('model=emulator\\nversion=7.0.0\\napi=26')
+  } else if (cmd.startsWith('snapshot_display') || cmd.startsWith('uitest ') || cmd.startsWith('rm -f')) {
+    console.log('ok')
+  } else if (cmd.includes('printf "OK\\\\n"')) {
+    console.log('OK\\nfolder\\t0\\tlogs\\nfile\\t5\\thello.txt')
+  } else if (cmd.includes('printf "OK\\\\t%s\\\\n"')) {
+    console.log('OK\\t/data/local/tmp/hello.txt')
+  } else {
+    process.exit(1)
+  }
+} else if (args[0] === '-t' && args[1] === '127.0.0.1:5555' && args[2] === 'file' && args[3] === 'recv') {
+  const remote = args[4], local = args[5]
+  if (remote.endsWith('.jpeg')) writeFileSync(local, Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]))
+  else if (remote.endsWith('.json')) writeFileSync(local, JSON.stringify({ attributes: { bounds: '[0,0][100,200]', type: 'Button', id: 'ok' }, children: [] }))
+  else writeFileSync(local, 'hello')
+} else {
+  process.exit(1)
+}
+`, { mode: 0o700 })
+
+      const call = async (method, path, payload) => {
+        const headers = { 'x-dsh-mobile-preview': '1' }
+        if (payload !== undefined) headers['content-type'] = 'application/json'
+        const request = Object.assign(Readable.from(payload !== undefined ? [Buffer.from(JSON.stringify(payload))] : []), {
+          socket: { remoteAddress: '127.0.0.1' }, headers,
+          url: '/api/mobile-dev-preview' + path, method,
+        })
+        let code, resHeaders = {}, body
+        await host.handler(request, {
+          writeHead: (status, h) => { code = status; resHeaders = h || {} },
+          end: result => { body = result },
+          once() {},
+          off() {},
+        }, { id: 'owner', principal: { kind: 'owner' } })
+        return { code, headers: resHeaders, body }
+      }
+
+      const devices = await call('GET', '/devices')
+      assert.equal(devices.code, 200)
+      const list = JSON.parse(devices.body)
+      const harmony = list.devices.find(entry => entry.platform === 'harmony')
+      assert.deepEqual(harmony, {
+        id: 'harmony:127.0.0.1:5555', serial: '127.0.0.1:5555',
+        name: 'HarmonyOS 模拟器', version: 'API 26', platform: 'harmony', simulator: true, state: 'device',
+      })
+
+      const opened = await call('POST', '/sessions', { deviceId: harmony.id })
+      assert.equal(opened.code, 201)
+      const session = JSON.parse(opened.body)
+      assert.equal(session.mode, 'harmony')
+      assert.equal(session.layout, true)
+      assert.deepEqual(session.buttons, Object.keys(harmonyButtons))
+      assert.equal(session.files.root, '鸿蒙文件')
+
+      const snap = await call('GET', `/sessions/${session.id}/snapshot`)
+      assert.equal(snap.code, 200)
+      assert.equal(snap.headers['content-type'], 'image/jpeg')
+
+      const layout = await call('GET', `/sessions/${session.id}/layout`)
+      assert.equal(layout.code, 200)
+      const layoutData = JSON.parse(layout.body)
+      assert.equal(layoutData.format, 'harmony')
+      assert.equal(layoutData.mime, 'image/jpeg')
+      assert.equal(layoutData.tree.attributes.id, 'ok')
+
+      assert.equal((await call('POST', `/sessions/${session.id}/input`,
+        { kind: 'pointer', phase: 'down', x: 0.5, y: 0.5, width: 100, height: 200 })).code, 200)
+      assert.equal((await call('POST', `/sessions/${session.id}/input`,
+        { kind: 'pointer', phase: 'up', x: 0.5, y: 0.5, width: 100, height: 200 })).code, 200)
+      assert.equal((await call('POST', `/sessions/${session.id}/input`, { kind: 'key', key: 'Home' })).code, 200)
+      assert.equal((await call('POST', `/sessions/${session.id}/input`, { kind: 'text', text: 'hi' })).code, 200)
+
+      const files = await call('POST', `/sessions/${session.id}/files`, { path: [] })
+      assert.equal(files.code, 200)
+      assert.deepEqual(JSON.parse(files.body).entries, [
+        { kind: 'folder', bytes: 0, name: 'logs' },
+        { kind: 'file', bytes: 5, name: 'hello.txt' },
+      ])
+      const downloaded = await call('POST', `/sessions/${session.id}/download`, { path: ['hello.txt'] })
+      assert.equal(downloaded.code, 200)
+      assert.equal(downloaded.body.toString('utf8'), 'hello')
+
+      assert.equal((await call('DELETE', `/sessions/${session.id}`)).code, 200)
+      const logged = (await readFile(log, 'utf8')).trim().split('\n').map(line => JSON.parse(line))
+      assert.ok(logged.some(args => args.includes('uitest uiInput click 50 100')))
+      assert.ok(logged.some(args => args.includes('uitest uiInput keyEvent Home')))
+      assert.ok(logged.some(args => args.includes("uitest uiInput text 'hi'")))
+    } finally {
+      await host.close()
+      await rm(directory, { recursive: true, force: true })
+    }
+  })
+
 test('client locales keep zh and en keys aligned and localize host strings', () => {
   assert.deepEqual(Object.keys(en).sort(), Object.keys(zh).sort())
   for (const key of Object.keys(zh)) {
@@ -538,6 +695,9 @@ test('client locales keep zh and en keys aligned and localize host strings', () 
   assert.equal(displayFileRoot('共享存储', tEn), 'Shared storage')
   assert.equal(displayFileRoot('模拟器媒体', tEn), 'Simulator Media')
   assert.equal(displayFileRoot('iPhone 媒体', tEn), 'iPhone Media')
+  assert.equal(displayFileRoot('鸿蒙文件', tEn), 'HarmonyOS files')
+  assert.equal(localizeMessage('HarmonyOS · 找不到 HarmonyOS 的 hdc。请打开「环境配置」查看路径设置。', tEn),
+    'HarmonyOS · Could not find HarmonyOS hdc. Open Environment Setup to check path settings.')
   assert.equal(localizeMessage('找不到 Android SDK 的 adb。', tEn), 'Could not find Android SDK adb.')
   assert.equal(localizeMessage('Android · 找不到 Android SDK 的 adb。', tEn), 'Android · Could not find Android SDK adb.')
   assert.equal(localizeMessage('iPhone 输入失败，状态 502', tEn), 'iPhone input failed with status 502')

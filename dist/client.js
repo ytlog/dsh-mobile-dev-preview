@@ -70,6 +70,14 @@ var iphoneButtons = Object.freeze({
   Lock: "lock"
 });
 var wdaButtons = Object.freeze({ Home: "home", VolumeDown: "volumedown", VolumeUp: "volumeup" });
+var harmonyButtons = Object.freeze({
+  Back: "Back",
+  Home: "Home",
+  VolumeDown: "17",
+  VolumeUp: "16",
+  VolumeMute: "22",
+  Power: "Power"
+});
 function shortcutKey(event, buttons) {
   if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return void 0;
   return buttons.find((key) => shortcuts[key]?.code === event.code);
@@ -338,6 +346,7 @@ var zh = {
   "layout.empty": "\u5F53\u524D\u9875\u9762\u6CA1\u6709\u53EF\u5438\u9644\u7684\u5143\u7D20\uFF0C\u53EF\u624B\u52A8\u6846\u9009\u3002",
   "layout.fallbackManual": "{message} \u53EF\u4EE5\u624B\u52A8\u6846\u9009\u3002",
   "layout.invalidXml": "Android \u5E03\u5C40\u683C\u5F0F\u65E0\u6548\u3002",
+  "layout.invalidHarmony": "\u9E3F\u8499\u5E03\u5C40\u683C\u5F0F\u65E0\u6548\u3002",
   "popup.aria": "\u6807\u6CE8 {id} \u5907\u6CE8",
   "popup.defaultTitle": "\u5C4F\u5E55\u6807\u6CE8",
   "popup.cancel": "\u53D6\u6D88\u6807\u6CE8",
@@ -356,7 +365,7 @@ var zh = {
   "inspector.copyNotes": "\u590D\u5236\u6CE8\u91CA",
   "inspector.copied": "\u5DF2\u590D\u5236\u6CE8\u91CA",
   "inspector.addedToDraft": "\u6807\u6CE8\u5F15\u7528\u548C\u622A\u56FE\u5DF2\u52A0\u5165\u8349\u7A3F",
-  "textbar.inputAria": "\u8F93\u5165\u5230 Android",
+  "textbar.inputAria": "\u8F93\u5165\u5230\u8BBE\u5907",
   "textbar.placeholder": "\u5411\u5F53\u524D\u8F93\u5165\u6846\u7C98\u8D34\u6587\u5B57",
   "textbar.send": "\u53D1\u9001\u6587\u5B57",
   "draft.heading": "\u8BBE\u5907 UI \u8C03\u8BD5 \xB7 {device}",
@@ -391,6 +400,7 @@ var zh = {
   "files.root.shared": "\u5171\u4EAB\u5B58\u50A8",
   "files.root.simulator": "\u6A21\u62DF\u5668\u5A92\u4F53",
   "files.root.iphone": "iPhone \u5A92\u4F53",
+  "files.root.harmony": "\u9E3F\u8499\u6587\u4EF6",
   "setup.title": "\u73AF\u5883\u914D\u7F6E",
   "setup.recheck": "\u91CD\u65B0\u68C0\u67E5",
   "setup.close": "\u5173\u95ED\u73AF\u5883\u914D\u7F6E",
@@ -534,6 +544,7 @@ var en = {
   "layout.empty": "No selectable UI controls on this screen. Drag a box manually.",
   "layout.fallbackManual": "{message} You can still draw a box manually.",
   "layout.invalidXml": "Invalid Android layout format.",
+  "layout.invalidHarmony": "Invalid HarmonyOS layout format.",
   "popup.aria": "Note for annotation {id}",
   "popup.defaultTitle": "Screen Annotation",
   "popup.cancel": "Cancel annotation",
@@ -552,7 +563,7 @@ var en = {
   "inspector.copyNotes": "Copy annotations",
   "inspector.copied": "Annotations copied",
   "inspector.addedToDraft": "Annotation reference and screenshot added to draft",
-  "textbar.inputAria": "Type into Android",
+  "textbar.inputAria": "Type into device",
   "textbar.placeholder": "Paste text into the focused input field",
   "textbar.send": "Send text",
   "draft.heading": "Mobile UI Debug \xB7 {device}",
@@ -587,6 +598,7 @@ var en = {
   "files.root.shared": "Shared storage",
   "files.root.simulator": "Simulator Media",
   "files.root.iphone": "iPhone Media",
+  "files.root.harmony": "HarmonyOS files",
   "setup.title": "Environment Setup",
   "setup.recheck": "Recheck",
   "setup.close": "Close Environment Setup",
@@ -741,12 +753,20 @@ var HOST_ERROR_EN = Object.freeze({
   "WDA \u4F1A\u8BDD\u4E0D\u53EF\u7528\u3002": "WDA session is unavailable.",
   "WDA \u672A\u8FD4\u56DE PNG \u622A\u56FE\u3002": "WDA did not return a PNG screenshot.",
   "\u5F53\u524D WDA \u4F1A\u8BDD\u652F\u6301\u89E6\u63A7\u3002": "This WDA session supports touch input.",
-  "WDA \u672A\u62A5\u544A\u5C4F\u5E55\u5C3A\u5BF8\u3002": "WDA did not report the screen dimensions."
+  "WDA \u672A\u62A5\u544A\u5C4F\u5E55\u5C3A\u5BF8\u3002": "WDA did not report the screen dimensions.",
+  "\u627E\u4E0D\u5230 HarmonyOS \u7684 hdc\u3002\u8BF7\u6253\u5F00\u300C\u73AF\u5883\u914D\u7F6E\u300D\u67E5\u770B\u8DEF\u5F84\u8BBE\u7F6E\u3002": "Could not find HarmonyOS hdc. Open Environment Setup to check path settings.",
+  "\u65E0\u6CD5\u8BFB\u53D6\u9E3F\u8499\u8BBE\u5907\u753B\u9762\u3002\u8BF7\u786E\u8BA4\u8BBE\u5907\u5DF2\u89E3\u9501\u4E14 hdc \u8FDE\u63A5\u6B63\u5E38\u3002": "Could not capture the HarmonyOS screen. Make sure the device is unlocked and hdc is connected.",
+  "\u8BFB\u53D6\u9E3F\u8499\u5E03\u5C40\u8D85\u65F6\u6216\u5931\u8D25\u3002": "Reading the HarmonyOS layout timed out or failed.",
+  "\u65E0\u6CD5\u53D6\u5F97\u7528\u4E8E\u6838\u5BF9\u5E03\u5C40\u7684\u9E3F\u8499\u753B\u9762\u3002": "Could not capture a HarmonyOS frame to verify the layout.",
+  "\u9E3F\u8499\u8BBE\u5907\u65E0\u6CD5\u5904\u7406\u6B64\u89E6\u63A7\u64CD\u4F5C\u3002": "The HarmonyOS device could not handle that touch action.",
+  "\u9E3F\u8499\u8BBE\u5907\u65E0\u6CD5\u5904\u7406\u6B64\u8F93\u5165\u3002": "The HarmonyOS device could not handle that input.",
+  "\u65E0\u6CD5\u8BFB\u53D6\u9E3F\u8499\u8BBE\u5907\u6587\u4EF6\u3002\u8BF7\u786E\u8BA4\u8BBE\u5907\u4ECD\u8FDE\u63A5\uFF0C\u5E76\u68C0\u67E5\u8BE5\u8DEF\u5F84\u7684\u8BBF\u95EE\u6743\u9650\u3002": "Could not read HarmonyOS device files. Confirm the device is connected and check path permissions."
 });
 var FILE_ROOT_KEYS = Object.freeze({
   \u5171\u4EAB\u5B58\u50A8: "files.root.shared",
   \u6A21\u62DF\u5668\u5A92\u4F53: "files.root.simulator",
-  "iPhone \u5A92\u4F53": "files.root.iphone"
+  "iPhone \u5A92\u4F53": "files.root.iphone",
+  \u9E3F\u8499\u6587\u4EF6: "files.root.harmony"
 });
 function createTranslator(dict = zh) {
   return (key, params) => {
@@ -773,7 +793,7 @@ function localizeMessage(message, t = defaultT) {
   if (Object.hasOwn(HOST_ERROR_EN, text)) return HOST_ERROR_EN[text];
   const iphoneInput = text.match(/^iPhone 输入失败，状态 (\d+)$/);
   if (iphoneInput) return "iPhone input failed with status " + iphoneInput[1];
-  const prefixed = text.match(/^(Android|iPhone) · (.+)$/s);
+  const prefixed = text.match(/^(Android|iPhone|HarmonyOS) · (.+)$/s);
   if (prefixed) return prefixed[1] + " \xB7 " + localizeMessage(prefixed[2], t);
   return text;
 }
@@ -809,6 +829,38 @@ function androidLayout(xml, width, height, t = defaultT) {
     }
     for (let child = source.lastElementChild; child; child = child.previousElementSibling) {
       if (child.localName === "node") pending.push({ source: child, parent: owner, depth: depth + 1 });
+    }
+  }
+  return nodes;
+}
+function harmonyLayout(tree, width, height, t = defaultT) {
+  if (!tree || typeof tree !== "object") throw new Error(t("layout.invalidHarmony"));
+  const pending = [{ source: tree, parent: null, depth: 0 }];
+  const nodes = [];
+  for (let count = 0; pending.length && count < MAX_NODES; count++) {
+    const { source, parent, depth } = pending.pop();
+    const attrs = source?.attributes;
+    const match = typeof attrs?.bounds === "string" ? attrs.bounds.match(BOUNDS) : null;
+    let owner = parent;
+    if (match) {
+      const [, left, top, right, bottom] = match.map(Number);
+      const start = { x: clamp(left / width), y: clamp(top / height) };
+      const end = { x: clamp(right / width), y: clamp(bottom / height) };
+      const w = end.x - start.x;
+      const h = end.y - start.y;
+      const identifier = String(attrs.id || attrs.key || "").slice(0, 180);
+      const type = String(attrs.type || "Component").slice(0, 160);
+      const secret = attrs.password === "true" || attrs.inputType === "password";
+      const label = secret ? "" : String(attrs.text || attrs.description || "").trim().slice(0, 100);
+      if (w > 0 && h > 0 && (w < 0.97 || h < 0.97 || identifier || label)) {
+        owner = { start, end, parent, depth, area: w * h, identifier, type, label };
+        nodes.push(owner);
+      }
+    }
+    const children = Array.isArray(source?.children) ? source.children : [];
+    for (let index = children.length - 1; index >= 0; index--) {
+      const child = children[index];
+      if (child && typeof child === "object") pending.push({ source: child, parent: owner, depth: depth + 1 });
     }
   }
   return nodes;
@@ -2484,8 +2536,8 @@ async function monitorVideo(info, request2, signal, paint, onFormat, onError, t 
 var PACKAGE = "dsh-mobile-dev-preview";
 var KIND = "mobile-dev-preview";
 var API = "/api/mobile-dev-preview";
-var SNAPSHOT_MODES = /* @__PURE__ */ new Set(["snapshot", "wda", "simulator"]);
-var REFRESHING_SNAPSHOTS = /* @__PURE__ */ new Set(["wda", "simulator"]);
+var SNAPSHOT_MODES = /* @__PURE__ */ new Set(["snapshot", "wda", "simulator", "harmony"]);
+var REFRESHING_SNAPSHOTS = /* @__PURE__ */ new Set(["wda", "simulator", "harmony"]);
 var name = KIND;
 var inject = ["slots", "locale", "sidebarRight", "sidebarRightTabs", "conversation"];
 async function request(path, options = {}) {
@@ -2511,7 +2563,7 @@ var remove = async (info) => {
   });
 };
 function deviceDetail(device, devices, t = defaultT) {
-  const platform = device.platform === "android" ? "Android" : "iOS";
+  const platform = device.platform === "android" ? "Android" : device.platform === "harmony" ? "HarmonyOS" : "iOS";
   const duplicate = devices.some((other) => other.id !== device.id && other.platform === device.platform && other.name === device.name);
   const system = [platform, device.version].filter(Boolean).join(" \xB7 ");
   const tail = duplicate ? device.serial.slice(-6) : "";
@@ -2645,7 +2697,7 @@ function DevicePicker({ devices, selected, choice, connectedId, disabled, markin
     }
   );
 }
-var deviceHeading = (device, t = defaultT) => displayDeviceName(device, t) + (device.version ? " \xB7 iOS " + device.version : "");
+var deviceHeading = (device, t = defaultT) => displayDeviceName(device, t) + (device.version ? " \xB7 " + (device.platform === "ios" ? "iOS " : "") + device.version : "");
 var elementDetail = (mark) => mark.element && [mark.element.type, mark.element.identifier].filter(Boolean).join(" \xB7 ");
 function annotationText(device, annotations, t = defaultT) {
   const heading = t("draft.heading", { device: deviceHeading(device, t) });
@@ -3045,6 +3097,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
         setError(failure.message);
         setStatus(tRef.current("status.connectFailed"));
         if (device.platform === "android" && /scrcpy|Android SDK/.test(failure.message)) setSetupOpen(true);
+        if (device.platform === "harmony" && /hdc|HarmonyOS/i.test(failure.message)) setSetupOpen(true);
         if (device.platform === "ios" && failure.status !== 409) setSetupOpen(true);
         await stop();
       }
@@ -3061,19 +3114,19 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     layoutCapture.current = abort;
     setLayoutLoading(true);
     try {
-      const { xml, picture } = await json("/sessions/" + info.id + "/layout", { signal: abort.signal }, tRef.current);
+      const { format: layoutFormat, xml, tree, picture, mime } = await json("/sessions/" + info.id + "/layout", { signal: abort.signal }, tRef.current);
       if (abort.signal.aborted) return;
       const binary = atob(picture);
       const bytes = new Uint8Array(binary.length);
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      const bitmap = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: mime || "image/png" }));
       try {
         if (frozen.current !== frame || abort.signal.aborted) return;
         if (!matchesFrozenFrame(frame, bitmap)) {
           setLayoutStatus(tRef.current("layout.frameChanged"));
           return;
         }
-        const nodes = androidLayout(xml, bitmap.width, bitmap.height, tRef.current);
+        const nodes = layoutFormat === "harmony" ? harmonyLayout(tree, bitmap.width, bitmap.height, tRef.current) : androidLayout(xml, bitmap.width, bitmap.height, tRef.current);
         setLayout(nodes);
         setLayoutStatus(nodes.length ? "" : tRef.current("layout.empty"));
       } finally {
@@ -3263,13 +3316,14 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   }, [marks, marking, hovered, activeMark, pendingMark]);
   (0, import_react7.useEffect)(() => {
     if (!tab.visible || !REFRESHING_SNAPSHOTS.has(connected?.mode) || marking) return;
+    const interval = connected?.mode === "harmony" ? 300 : 800;
     let running = true;
     let timer;
     async function tick() {
       await grab();
-      if (running) timer = setTimeout(tick, 800);
+      if (running) timer = setTimeout(tick, interval);
     }
-    timer = setTimeout(tick, 800);
+    timer = setTimeout(tick, interval);
     return () => {
       running = false;
       clearTimeout(timer);
@@ -3303,7 +3357,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       if (pressed) keys.current.set(event.code, usage);
       else keys.current.delete(event.code);
       queue?.push({ kind: "hid", usages: [...keys.current.values()] });
-    } else if (pressed && connected.mode === "scrcpy") {
+    } else if (pressed && (connected.mode === "scrcpy" || connected.mode === "harmony")) {
       const supported = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Enter", "Tab", "Backspace", "Delete", "Escape"];
       if (supported.includes(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.preventDefault();
@@ -3361,7 +3415,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   }
   const selected = inventory.devices.find((device) => device.id === choice);
   const still = SNAPSHOT_MODES.has(connected?.mode);
-  const canControl = !marking && ready && !!connected && (!still || connected.mode === "wda");
+  const canControl = !marking && ready && !!connected && (!still || connected.mode === "wda" || connected.mode === "harmony");
   const pending = busy || !!connected && !ready;
   const activity = marking ? t("activity.frozen") : pending ? t("activity.connecting") : connected && ready ? still ? t("activity.snapshot") : t("activity.live") : "";
   const activityState = marking ? "idle" : pending ? "ongoing" : still ? "idle" : activity ? "done" : void 0;
@@ -3464,7 +3518,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       androidReady: inventory.devices.some((device) => device.platform === "android" && device.state === "device"),
       phones: inventory.devices.filter((device) => device.platform === "ios" && device.usb),
       selectedId: selected?.id,
-      initialTab: selected?.platform === "ios" ? "ios" : "android",
+      initialTab: selected?.platform === "ios" ? "ios" : selected?.platform === "harmony" ? "harmony" : "android",
       onCheck: (options) => {
         setSetupError("");
         setSetupNotice("");
@@ -3554,7 +3608,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
         }
       }
     }
-  )), mark.note && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-annotation-note", title: mark.note }, mark.note)))) : !pendingMark && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-inspector-empty" }, /* @__PURE__ */ import_react7.default.createElement(EditIcon, { size: 18 }), /* @__PURE__ */ import_react7.default.createElement("span", null, t("inspector.empty")))), /* @__PURE__ */ import_react7.default.createElement("footer", { className: "mdp-footer" }, status && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-status", role: "status" }, status), /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-footer-actions" }, /* @__PURE__ */ import_react7.default.createElement(ToolButton, { label: t("inspector.exportPng"), icon: /* @__PURE__ */ import_react7.default.createElement(DownloadIcon, { size: 15 }), onClick: () => exportAnnotations("export") }), /* @__PURE__ */ import_react7.default.createElement(ToolButton, { label: t("inspector.copyNotes"), icon: /* @__PURE__ */ import_react7.default.createElement(CopyIcon, { size: 15 }), onClick: () => exportAnnotations("copy") }))))), canControl && connected.mode === "scrcpy" && /* @__PURE__ */ import_react7.default.createElement("form", { className: "mdp-textbar", onSubmit: (event) => {
+  )), mark.note && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-annotation-note", title: mark.note }, mark.note)))) : !pendingMark && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-inspector-empty" }, /* @__PURE__ */ import_react7.default.createElement(EditIcon, { size: 18 }), /* @__PURE__ */ import_react7.default.createElement("span", null, t("inspector.empty")))), /* @__PURE__ */ import_react7.default.createElement("footer", { className: "mdp-footer" }, status && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-status", role: "status" }, status), /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-footer-actions" }, /* @__PURE__ */ import_react7.default.createElement(ToolButton, { label: t("inspector.exportPng"), icon: /* @__PURE__ */ import_react7.default.createElement(DownloadIcon, { size: 15 }), onClick: () => exportAnnotations("export") }), /* @__PURE__ */ import_react7.default.createElement(ToolButton, { label: t("inspector.copyNotes"), icon: /* @__PURE__ */ import_react7.default.createElement(CopyIcon, { size: 15 }), onClick: () => exportAnnotations("copy") }))))), canControl && (connected.mode === "scrcpy" || connected.mode === "harmony") && /* @__PURE__ */ import_react7.default.createElement("form", { className: "mdp-textbar", onSubmit: (event) => {
     event.preventDefault();
     if (!text) return;
     operation.current?.queue?.push({ kind: "text", text });

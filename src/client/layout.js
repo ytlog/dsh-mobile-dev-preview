@@ -38,6 +38,39 @@ export function androidLayout(xml, width, height, t = defaultT) {
   return nodes
 }
 
+export function harmonyLayout(tree, width, height, t = defaultT) {
+  if (!tree || typeof tree !== 'object') throw new Error(t('layout.invalidHarmony'))
+  const pending = [{ source: tree, parent: null, depth: 0 }]
+  const nodes = []
+  for (let count = 0; pending.length && count < MAX_NODES; count++) {
+    const { source, parent, depth } = pending.pop()
+    const attrs = source?.attributes
+    const match = typeof attrs?.bounds === 'string' ? attrs.bounds.match(BOUNDS) : null
+    let owner = parent
+    if (match) {
+      const [, left, top, right, bottom] = match.map(Number)
+      const start = { x: clamp(left / width), y: clamp(top / height) }
+      const end = { x: clamp(right / width), y: clamp(bottom / height) }
+      const w = end.x - start.x
+      const h = end.y - start.y
+      const identifier = String(attrs.id || attrs.key || '').slice(0, 180)
+      const type = String(attrs.type || 'Component').slice(0, 160)
+      const secret = attrs.password === 'true' || attrs.inputType === 'password'
+      const label = secret ? '' : String(attrs.text || attrs.description || '').trim().slice(0, 100)
+      if (w > 0 && h > 0 && (w < 0.97 || h < 0.97 || identifier || label)) {
+        owner = { start, end, parent, depth, area: w * h, identifier, type, label }
+        nodes.push(owner)
+      }
+    }
+    const children = Array.isArray(source?.children) ? source.children : []
+    for (let index = children.length - 1; index >= 0; index--) {
+      const child = children[index]
+      if (child && typeof child === 'object') pending.push({ source: child, parent: owner, depth: depth + 1 })
+    }
+  }
+  return nodes
+}
+
 export function hitLayout(nodes, point, radius) {
   let best = null
   let bestDistance = Infinity

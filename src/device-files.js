@@ -1,8 +1,9 @@
 import { constants } from 'node:fs'
-import { open, readdir, realpath, stat } from 'node:fs/promises'
+import { mkdtemp, open, readdir, readFile, realpath, rm, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { adbPath, command, executable } from './process.js'
+import { adbPath, command, executable, hdcPath } from './process.js'
 import { managedIOSPython } from './tool-paths.js'
 
 export const FILE_LIMIT = 32 * 1024 * 1024
@@ -164,10 +165,101 @@ function iphoneFiles(python, serial) {
   }
 }
 
+const harmonyRootSelect = [
+  'base=""',
+  'for d in /storage/media/100/local/files /sdcard /data/local/tmp; do if [ -d "$d" ] && [ -r "$d" ] && [ -x "$d" ]; then base=$(realpath "$d") && break; fi; done',
+  'if [ -z "$base" ]; then printf "ERR:13\\n"; exit 13; fi',
+  'p=$(realpath "$base$1" 2>/dev/null) || { printf "ERR:13\\n"; exit 13; }',
+  'if [ "$p" != "$base$1" ]; then printf "ERR:13\\n"; exit 13; fi',
+].join('; ')
+
+const harmonyList = [
+  'if [ ! -d "$p" ] || [ ! -r "$p" ] || [ ! -x "$p" ]; then printf "ERR:13\\n"; exit 13; fi',
+  'printf "OK\\n"',
+  'n=0',
+  'for e in "$p"/* "$p"/.[!.]* "$p"/..?*; do [ -L "$e" ] && continue; if [ -d "$e" ]; then kind=folder; size=0; elif [ -f "$e" ]; then kind=file; size=$(stat -c %s "$e" 2>/dev/null) || continue; else continue; fi; printf "%s\\t%s\\t%s\\n" "$kind" "$size" "${e##*/}"; n=$((n+1)); [ "$n" -lt "$2" ] || break; done',
+].join('; ')
+
+const harmonyStatPath = [
+  'if [ ! -f "$p" ] || [ ! -r "$p" ]; then printf "ERR:13\\n"; exit 13; fi',
+  'size=$(stat -c %s "$p" 2>/dev/null) || { printf "ERR:13\\n"; exit 13; }',
+  'if [ "$size" -gt "$2" ]; then printf "ERR:27\\n"; exit 27; fi',
+  'printf "OK\\t%s\\n" "$p"',
+].join('; ')
+
+function harmonyFiles(hdc, serial) {
+  async function runShell(parts, script, limit, options) {
+    const path = parts.length ? '/' + parts.join('/') : ''
+    let output
+    try {
+      const { stdout } = await command(hdc, ['-t', serial, 'shell', 'sh -c ' +
+        [harmonyRootSelect + '; ' + script, 'dsh', path, String(limit)].map(shellWord).join(' ')], options)
+      output = stdout
+    } catch (error) {
+      options.signal?.throwIfAborted()
+      const text = String(error.stdout || '')
+      if (error.code === 27 || /^ERR:27\b/m.test(text)) throw new Error('单个文件最多可下载 32 MiB。')
+      throw new Error('无法读取鸿蒙设备文件。请确认设备仍连接，并检查该路径的访问权限。')
+    }
+    if (/^ERR:27\b/m.test(output)) throw new Error('单个文件最多可下载 32 MiB。')
+    if (/^ERR:13\b/m.test(output)) {
+      throw new Error('无法读取鸿蒙设备文件。请确认设备仍连接，并检查该路径的访问权限。')
+    }
+    return output
+  }
+  return {
+    root: '鸿蒙文件',
+    async list(parts, signal) {
+      const output = await runShell(parts, harmonyList, ENTRY_LIMIT + 1, { signal, timeout: 10000 })
+      const lines = output.split(/\r?\n/)
+      if (lines[0]?.trim() !== 'OK') {
+        throw new Error('无法读取鸿蒙设备文件。请确认设备仍连接，并检查该路径的访问权限。')
+      }
+      const entries = []
+      for (const line of lines.slice(1)) {
+        if (!line) continue
+        const first = line.indexOf('\t')
+        const second = first >= 0 ? line.indexOf('\t', first + 1) : -1
+        if (first < 0 || second < 0) continue
+        entries.push({
+          kind: line.slice(0, first),
+          bytes: Number(line.slice(first + 1, second)),
+          name: line.slice(second + 1),
+        })
+      }
+      return entriesOf(entries)
+    },
+    async download(parts, signal) {
+      const output = await runShell(parts, harmonyStatPath, FILE_LIMIT, { signal, timeout: 10000 })
+      const match = output.match(/^OK\t(\/[^\r\n]+)/m)
+      const remotePath = match?.[1]
+      if (!remotePath) {
+        throw new Error('无法读取鸿蒙设备文件。请确认设备仍连接，并检查该路径的访问权限。')
+      }
+      const directory = await mkdtemp(join(tmpdir(), 'dsh-harmony-file-'))
+      const destination = join(directory, 'download.bin')
+      try {
+        await command(hdc, ['-t', serial, 'file', 'recv', remotePath, destination], { signal, timeout: 30000 })
+        return bounded(await readFile(destination, { signal }))
+      } catch (error) {
+        signal?.throwIfAborted()
+        if (error.message?.includes('32 MiB')) throw error
+        throw new Error('无法读取鸿蒙设备文件。请确认设备仍连接，并检查该路径的访问权限。')
+      } finally {
+        await rm(directory, { recursive: true, force: true }).catch(() => {})
+      }
+    },
+  }
+}
+
 export function deviceFiles(device, config) {
   if (device.platform === 'android') {
     const adb = adbPath(config)
     return adb && androidFiles(adb, device.serial)
+  }
+  if (device.platform === 'harmony') {
+    const hdc = hdcPath(config)
+    return hdc && harmonyFiles(hdc, device.serial)
   }
   if (device.simulator) return simulatorFiles(device.serial)
   const python = executable(config.pythonPath) || executable(managedIOSPython(config))

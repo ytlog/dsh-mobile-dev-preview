@@ -23,6 +23,15 @@ export const iphoneButtons = Object.freeze({
 
 export const wdaButtons = Object.freeze({ Home: 'home', VolumeDown: 'volumedown', VolumeUp: 'volumeup' })
 
+export const harmonyButtons = Object.freeze({
+  Back: 'Back',
+  Home: 'Home',
+  VolumeDown: '17',
+  VolumeUp: '16',
+  VolumeMute: '22',
+  Power: 'Power',
+})
+
 export function shortcutKey(event, buttons) {
   if (!event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey) return undefined
   return buttons.find(key => shortcuts[key]?.code === event.code)

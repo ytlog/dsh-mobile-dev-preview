@@ -3,6 +3,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { androidDevices, startAndroid } from './android.js'
 import { deviceFiles, FILE_LIMIT, filePath } from './device-files.js'
+import { harmonyDevices, startHarmony } from './harmony.js'
 import { iphoneDevices, iphoneScreenshot, startIphone } from './ios.js'
 import { adbPath, goIosPath, hdcPath, iosTool } from './process.js'
 import { createSetup } from './setup.js'
@@ -76,7 +77,13 @@ export function createMobileHost(config = {}) {
   let closing = false
 
   async function listDevices() {
-    const results = await Promise.allSettled([androidDevices(config), iphoneDevices(config), simulatorDevices()])
+    const sources = [
+      ['Android', androidDevices(config)],
+      ['iPhone', iphoneDevices(config)],
+      ['iPhone', simulatorDevices()],
+      ['HarmonyOS', harmonyDevices(config)],
+    ]
+    const results = await Promise.allSettled(sources.map(([, promise]) => promise))
     const devices = results.flatMap(result => result.status === 'fulfilled' ? result.value : [])
     for (const serial of Object.keys(config.wdaTargets)) {
       if (!devices.some(device => device.id === 'ios:' + serial)) {
@@ -86,7 +93,7 @@ export function createMobileHost(config = {}) {
     return {
       devices,
       errors: results.flatMap((result, index) => result.status === 'rejected'
-        ? [(index === 0 ? 'Android' : 'iPhone') + ' · ' + (result.reason.message || result.reason).toString().slice(0, 250)] : []),
+        ? [sources[index][0] + ' · ' + (result.reason.message || result.reason).toString().slice(0, 250)] : []),
       tools: { adb: !!adbPath(config), iphone: !!iosTool(config), goIos: !!goIosPath(config), hdc: !!hdcPath(config) },
     }
   }
@@ -134,11 +141,13 @@ export function createMobileHost(config = {}) {
     reserved.set(device.id, reservation)
     try {
       const forceSnapshot = snapshot && device.platform === 'ios'
-      const connection = device.simulator ? startSimulator(device) : forceSnapshot ? {
-        mode: 'snapshot', screenshot: signal => iphoneScreenshot(device, config, signal), close() {},
-      } : device.platform === 'ios' && config.wdaTargets[device.serial]
-        ? await startWda(config.wdaTargets[device.serial], abort.signal)
-        : await (device.platform === 'android' ? startAndroid : startIphone)(device, config, abort.signal)
+      const connection = device.platform === 'harmony'
+        ? await startHarmony(device, config, abort.signal)
+        : device.simulator ? startSimulator(device) : forceSnapshot ? {
+          mode: 'snapshot', screenshot: signal => iphoneScreenshot(device, config, signal), close() {},
+        } : device.platform === 'ios' && config.wdaTargets[device.serial]
+          ? await startWda(config.wdaTargets[device.serial], abort.signal)
+          : await (device.platform === 'android' ? startAndroid : startIphone)(device, config, abort.signal)
       if (abort.signal.aborted || response.destroyed) {
         await connection.close()
         throw new Error('预览请求已取消。')
@@ -253,7 +262,9 @@ export function createMobileHost(config = {}) {
       }
       if (action === 'snapshot' && method === 'GET' && connection.screenshot) {
         const picture = await connection.screenshot(session.abort.signal)
-        response.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' })
+        const contentType = picture.length >= 3 && picture[0] === 0xff && picture[1] === 0xd8 && picture[2] === 0xff
+          ? 'image/jpeg' : 'image/png'
+        response.writeHead(200, { 'content-type': contentType, 'cache-control': 'no-store' })
         return response.end(picture)
       }
       if (action === 'camera' && method === 'POST' && connection.openCamera) {

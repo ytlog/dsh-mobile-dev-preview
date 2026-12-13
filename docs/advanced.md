@@ -27,11 +27,12 @@ Open **Hardware buttons** in the preview to see the keys available for the conne
 
 | Key | Action | Connections |
 | --- | --- | --- |
-| B, M, S | Back, Menu, recent apps, respectively | Android |
-| H | Home | Android, CoreDevice, WDA |
-| ↓ / ↑ | Volume down / up | Android, CoreDevice, WDA on a physical device |
-| V | Toggle speaker mute | Android |
-| P | Short-press power to turn the screen on or off | Android |
+| B | Back | Android, HarmonyOS |
+| M, S | Menu and recent apps, respectively | Android |
+| H | Home | Android, HarmonyOS, CoreDevice, WDA |
+| ↓ / ↑ | Volume down / up | Android, HarmonyOS, CoreDevice, WDA on a physical device |
+| V | Toggle speaker mute | Android, HarmonyOS |
+| P | Short-press power to turn the screen on or off | Android, HarmonyOS |
 | L | Lock the screen | Android, CoreDevice |
 
 Android also supports pasted text. CoreDevice supports hardware keyboard input. Use the Simulator window to interact with iOS Simulator. [scrcpy key conventions](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/shortcuts.md)

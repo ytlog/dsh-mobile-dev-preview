@@ -77,6 +77,7 @@ export const zh = {
   'layout.empty': '当前页面没有可吸附的元素，可手动框选。',
   'layout.fallbackManual': '{message} 可以手动框选。',
   'layout.invalidXml': 'Android 布局格式无效。',
+  'layout.invalidHarmony': '鸿蒙布局格式无效。',
 
   'popup.aria': '标注 {id} 备注',
   'popup.defaultTitle': '屏幕标注',
@@ -98,7 +99,7 @@ export const zh = {
   'inspector.copied': '已复制注释',
   'inspector.addedToDraft': '标注引用和截图已加入草稿',
 
-  'textbar.inputAria': '输入到 Android',
+  'textbar.inputAria': '输入到设备',
   'textbar.placeholder': '向当前输入框粘贴文字',
   'textbar.send': '发送文字',
 
@@ -135,6 +136,7 @@ export const zh = {
   'files.root.shared': '共享存储',
   'files.root.simulator': '模拟器媒体',
   'files.root.iphone': 'iPhone 媒体',
+  'files.root.harmony': '鸿蒙文件',
 
   'setup.title': '环境配置',
   'setup.recheck': '重新检查',
@@ -290,6 +292,7 @@ export const en = {
   'layout.empty': 'No selectable UI controls on this screen. Drag a box manually.',
   'layout.fallbackManual': '{message} You can still draw a box manually.',
   'layout.invalidXml': 'Invalid Android layout format.',
+  'layout.invalidHarmony': 'Invalid HarmonyOS layout format.',
 
   'popup.aria': 'Note for annotation {id}',
   'popup.defaultTitle': 'Screen Annotation',
@@ -311,7 +314,7 @@ export const en = {
   'inspector.copied': 'Annotations copied',
   'inspector.addedToDraft': 'Annotation reference and screenshot added to draft',
 
-  'textbar.inputAria': 'Type into Android',
+  'textbar.inputAria': 'Type into device',
   'textbar.placeholder': 'Paste text into the focused input field',
   'textbar.send': 'Send text',
 
@@ -348,6 +351,7 @@ export const en = {
   'files.root.shared': 'Shared storage',
   'files.root.simulator': 'Simulator Media',
   'files.root.iphone': 'iPhone Media',
+  'files.root.harmony': 'HarmonyOS files',
 
   'setup.title': 'Environment Setup',
   'setup.recheck': 'Recheck',
@@ -507,12 +511,20 @@ const HOST_ERROR_EN = Object.freeze({
   'WDA 未返回 PNG 截图。': 'WDA did not return a PNG screenshot.',
   '当前 WDA 会话支持触控。': 'This WDA session supports touch input.',
   'WDA 未报告屏幕尺寸。': 'WDA did not report the screen dimensions.',
+  '找不到 HarmonyOS 的 hdc。请打开「环境配置」查看路径设置。': 'Could not find HarmonyOS hdc. Open Environment Setup to check path settings.',
+  '无法读取鸿蒙设备画面。请确认设备已解锁且 hdc 连接正常。': 'Could not capture the HarmonyOS screen. Make sure the device is unlocked and hdc is connected.',
+  '读取鸿蒙布局超时或失败。': 'Reading the HarmonyOS layout timed out or failed.',
+  '无法取得用于核对布局的鸿蒙画面。': 'Could not capture a HarmonyOS frame to verify the layout.',
+  '鸿蒙设备无法处理此触控操作。': 'The HarmonyOS device could not handle that touch action.',
+  '鸿蒙设备无法处理此输入。': 'The HarmonyOS device could not handle that input.',
+  '无法读取鸿蒙设备文件。请确认设备仍连接，并检查该路径的访问权限。': 'Could not read HarmonyOS device files. Confirm the device is connected and check path permissions.',
 })
 
 const FILE_ROOT_KEYS = Object.freeze({
   共享存储: 'files.root.shared',
   模拟器媒体: 'files.root.simulator',
   'iPhone 媒体': 'files.root.iphone',
+  鸿蒙文件: 'files.root.harmony',
 })
 
 export function createTranslator(dict = zh) {
@@ -544,7 +556,7 @@ export function localizeMessage(message, t = defaultT) {
   if (Object.hasOwn(HOST_ERROR_EN, text)) return HOST_ERROR_EN[text]
   const iphoneInput = text.match(/^iPhone 输入失败，状态 (\d+)$/)
   if (iphoneInput) return 'iPhone input failed with status ' + iphoneInput[1]
-  const prefixed = text.match(/^(Android|iPhone) · (.+)$/s)
+  const prefixed = text.match(/^(Android|iPhone|HarmonyOS) · (.+)$/s)
   if (prefixed) return prefixed[1] + ' · ' + localizeMessage(prefixed[2], t)
   return text
 }

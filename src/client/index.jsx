@@ -12,7 +12,7 @@ import {
   HomeIcon, LayersIcon, MenuIcon, RecentAppsIcon, RefreshIcon, SettingsIcon, TrashIcon, WarningIcon,
 } from './icons.jsx'
 import { hidUsage, inputQueue } from './input.js'
-import { androidLayout, hitLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
+import { androidLayout, harmonyLayout, hitLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
 import { PreviewGlyph } from './preview-glyph.jsx'
 import { LOCALE_NS, defaultT, displayDeviceName, en, localizeMessage, zh } from './locales.js'
 import { SetupPanel } from './setup-panel.jsx'
@@ -22,8 +22,8 @@ import { monitorVideo } from './video.js'
 const PACKAGE = 'dsh-mobile-dev-preview'
 const KIND = 'mobile-dev-preview'
 const API = '/api/mobile-dev-preview'
-const SNAPSHOT_MODES = new Set(['snapshot', 'wda', 'simulator'])
-const REFRESHING_SNAPSHOTS = new Set(['wda', 'simulator'])
+const SNAPSHOT_MODES = new Set(['snapshot', 'wda', 'simulator', 'harmony'])
+const REFRESHING_SNAPSHOTS = new Set(['wda', 'simulator', 'harmony'])
 export const name = KIND
 export const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'conversation']
 
@@ -49,7 +49,7 @@ const remove = async (info) => {
   }).catch(() => {})
 }
 function deviceDetail(device, devices, t = defaultT) {
-  const platform = device.platform === 'android' ? 'Android' : 'iOS'
+  const platform = device.platform === 'android' ? 'Android' : device.platform === 'harmony' ? 'HarmonyOS' : 'iOS'
   const duplicate = devices.some(other => other.id !== device.id &&
     other.platform === device.platform && other.name === device.name)
   const system = [platform, device.version].filter(Boolean).join(' · ')
@@ -153,7 +153,8 @@ function DevicePicker({ devices, selected, choice, connectedId, disabled, markin
     </Button>} />
 }
 
-const deviceHeading = (device, t = defaultT) => displayDeviceName(device, t) + (device.version ? ' · iOS ' + device.version : '')
+const deviceHeading = (device, t = defaultT) => displayDeviceName(device, t) +
+  (device.version ? ' · ' + (device.platform === 'ios' ? 'iOS ' : '') + device.version : '')
 const elementDetail = mark => mark.element && [mark.element.type, mark.element.identifier].filter(Boolean).join(' · ')
 
 function annotationText(device, annotations, t = defaultT) {
@@ -564,6 +565,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
         setError(failure.message)
         setStatus(tRef.current('status.connectFailed'))
         if (device.platform === 'android' && /scrcpy|Android SDK/.test(failure.message)) setSetupOpen(true)
+        if (device.platform === 'harmony' && /hdc|HarmonyOS/i.test(failure.message)) setSetupOpen(true)
         if (device.platform === 'ios' && failure.status !== 409) setSetupOpen(true)
         await stop()
       }
@@ -581,19 +583,21 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     layoutCapture.current = abort
     setLayoutLoading(true)
     try {
-      const { xml, picture } = await json('/sessions/' + info.id + '/layout', { signal: abort.signal }, tRef.current)
+      const { format: layoutFormat, xml, tree, picture, mime } = await json('/sessions/' + info.id + '/layout', { signal: abort.signal }, tRef.current)
       if (abort.signal.aborted) return
       const binary = atob(picture)
       const bytes = new Uint8Array(binary.length)
       for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: mime || 'image/png' }))
       try {
         if (frozen.current !== frame || abort.signal.aborted) return
         if (!matchesFrozenFrame(frame, bitmap)) {
           setLayoutStatus(tRef.current('layout.frameChanged'))
           return
         }
-        const nodes = androidLayout(xml, bitmap.width, bitmap.height, tRef.current)
+        const nodes = layoutFormat === 'harmony'
+          ? harmonyLayout(tree, bitmap.width, bitmap.height, tRef.current)
+          : androidLayout(xml, bitmap.width, bitmap.height, tRef.current)
         setLayout(nodes)
         setLayoutStatus(nodes.length ? '' : tRef.current('layout.empty'))
       } finally { bitmap.close() }
@@ -784,13 +788,14 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
 
   useEffect(() => {
     if (!tab.visible || !REFRESHING_SNAPSHOTS.has(connected?.mode) || marking) return
+    const interval = connected?.mode === 'harmony' ? 300 : 800
     let running = true
     let timer
     async function tick() {
       await grab()
-      if (running) timer = setTimeout(tick, 800)
+      if (running) timer = setTimeout(tick, interval)
     }
-    timer = setTimeout(tick, 800)
+    timer = setTimeout(tick, interval)
     return () => { running = false; clearTimeout(timer) }
   }, [tab.visible, connected?.id, marking])
 
@@ -824,7 +829,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       if (pressed) keys.current.set(event.code, usage)
       else keys.current.delete(event.code)
       queue?.push({ kind: 'hid', usages: [...keys.current.values()] })
-    } else if (pressed && connected.mode === 'scrcpy') {
+    } else if (pressed && (connected.mode === 'scrcpy' || connected.mode === 'harmony')) {
       const supported = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Tab', 'Backspace', 'Delete', 'Escape']
       if (supported.includes(event.key) && !event.ctrlKey && !event.metaKey && !event.altKey) {
         event.preventDefault()
@@ -885,7 +890,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
 
   const selected = inventory.devices.find(device => device.id === choice)
   const still = SNAPSHOT_MODES.has(connected?.mode)
-  const canControl = !marking && ready && !!connected && (!still || connected.mode === 'wda')
+  const canControl = !marking && ready && !!connected && (!still || connected.mode === 'wda' || connected.mode === 'harmony')
   const pending = busy || (!!connected && !ready)
   const activity = marking ? t('activity.frozen') : pending ? t('activity.connecting') : connected && ready ? (still ? t('activity.snapshot') : t('activity.live')) : ''
   const activityState = marking ? 'idle' : pending ? 'ongoing' : still ? 'idle' : activity ? 'done' : undefined
@@ -941,7 +946,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       running={setupRunning} notice={setupNotice && t(setupNotice)} t={t}
       androidReady={inventory.devices.some(device => device.platform === 'android' && device.state === 'device')}
       phones={inventory.devices.filter(device => device.platform === 'ios' && device.usb)} selectedId={selected?.id}
-      initialTab={selected?.platform === 'ios' ? 'ios' : 'android'}
+      initialTab={selected?.platform === 'ios' ? 'ios' : selected?.platform === 'harmony' ? 'harmony' : 'android'}
       onCheck={(options) => { setSetupError(''); setSetupNotice(''); void checkEnvironment(undefined, false, options); void refresh() }}
       onAction={runEnvironmentAction} onClose={() => setSetupOpen(false)} />}
     {filesOpen && tab.visible && <DeviceFiles key={'files:' + connected.id} session={connected} load={(path, data, options) => post(path, data, options, tRef.current)} request={request} t={t}
@@ -1023,7 +1028,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
         </footer>
       </aside>}
     </div>
-    {canControl && connected.mode === 'scrcpy' && <form className="mdp-textbar" onSubmit={event => {
+    {canControl && (connected.mode === 'scrcpy' || connected.mode === 'harmony') && <form className="mdp-textbar" onSubmit={event => {
       event.preventDefault()
       if (!text) return
       operation.current?.queue?.push({ kind: 'text', text })

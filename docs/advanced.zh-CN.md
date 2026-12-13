@@ -27,11 +27,12 @@ dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.1.0-al
 
 | 按键 | 操作 | 支持的连接 |
 | --- | --- | --- |
-| B、M、S | 分别对应返回、菜单、最近任务 | Android |
-| H | 主屏幕 | Android、CoreDevice、WDA |
-| ↓ / ↑ | 降低 / 提高音量 | Android、CoreDevice、WDA 真机 |
-| V | 切换扬声器静音 | Android |
-| P | 短按电源键，亮屏或熄屏 | Android |
+| B | 返回 | Android、HarmonyOS |
+| M、S | 分别对应菜单、最近任务 | Android |
+| H | 主屏幕 | Android、HarmonyOS、CoreDevice、WDA |
+| ↓ / ↑ | 降低 / 提高音量 | Android、HarmonyOS、CoreDevice、WDA 真机 |
+| V | 切换扬声器静音 | Android、HarmonyOS |
+| P | 短按电源键，亮屏或熄屏 | Android、HarmonyOS |
 | L | 锁屏 | Android、CoreDevice |
 
 Android 支持粘贴文字，CoreDevice 支持实体键盘输入。iOS 模拟器的 App 在 Simulator 窗口中操作。[scrcpy 快捷键](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/shortcuts.md)
