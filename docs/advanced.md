@@ -35,7 +35,7 @@ Open **Hardware buttons** in the preview to see the keys available for the conne
 | P | Short-press power to turn the screen on or off | Android, HarmonyOS |
 | L | Lock the screen | Android, CoreDevice, iOS Simulator (AXe) |
 
-Android also supports pasted text. CoreDevice supports hardware keyboard input. Use the Simulator window to interact with iOS Simulator. [scrcpy key conventions](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/shortcuts.md)
+Android, HarmonyOS, and iOS Simulator (with AXe) support pasted text and wheel scrolling. CoreDevice supports hardware keyboard input. [scrcpy key conventions](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/shortcuts.md)
 
 ## Capture and files
 
@@ -44,7 +44,7 @@ Android also supports pasted text. CoreDevice supports hardware keyboard input. 
 - **Open camera** launches the Android camera app. Use the on-screen shutter, then look in the camera app's chosen folder, commonly `DCIM` or `Pictures`. On iPhone, take the photo on the device and retrieve it from Media when available.
 - **Device files** browses Android shared storage, iOS Simulator Media, or the Media directory of a trusted USB iPhone. Each download is limited to 32 MiB and goes to the desktop app's or browser's download location. For USB iPhone Media access, use the plugin-managed pymobiledevice3 installation or set `DSH_MOBILE_PYTHON` to an interpreter with pymobiledevice3 installed. [Apple File Conduit support](https://doronz88.github.io/pymobiledevice3/latest/cli/afc/)
 
-Screen recording uses the live stream on Android and compatible iPhones. WDA and iOS Simulator recordings use their periodic screenshots. In single-screenshot mode, use **Save screenshot**.
+Screen recording uses the live stream on Android, compatible iPhones, iOS Simulators, and streaming HarmonyOS sessions. WDA and snapshot fallback sessions record periodic screenshots. In single-screenshot mode, use **Save screenshot**.
 
 ## Device setup
 
@@ -78,6 +78,7 @@ Set overrides in the environment of the process that launches Harness, then rest
 | `DSH_MOBILE_ADB` | Android Debug Bridge executable |
 | `DSH_MOBILE_SCRCPY_SERVER` | scrcpy 5.0.1 server file |
 | `DSH_MOBILE_HDC` | HarmonyOS `hdc` executable |
+| `DSH_MOBILE_HARMONY_AGENT` | HarmonyOS `uitest_agent*.so` or `hosScrcpy*.jar` path for real-time streaming (auto-discovered from DevEco Studio when omitted; set empty string to force snapshot fallback) |
 | `DSH_MOBILE_PMD3` | pymobiledevice3 CLI executable |
 | `DSH_MOBILE_PYTHON` | Python interpreter with pymobiledevice3 installed |
 | `DSH_MOBILE_GO_IOS` | go-ios `ios` executable |

@@ -18,6 +18,7 @@ import { managedIOSPython, managedPaths, PLATFORM_TOOLS_VERSION, PMD3_VERSION,
 const ANDROID_ARCHIVES = {
   darwin: ['darwin', 'df21339b9371fef9b19264404338dc686f59a88a1dce634b963da344909001d6'],
   win32: ['win', '89d108360a3bf2924d3bea837239edaccc22fd6ff5befd3787c4348a9fe4f09d'],
+  ...(process.arch === 'x64' ? { linux: ['linux', '214548146cadb2ca3508143d8a1d4be4c59de5bb837253e3ede89ed74cf450d1'] } : {}),
 }
 const WINDOWS_PAGES = {
   androidDrivers: 'ms-settings:windowsupdate-optionalupdates',
@@ -34,6 +35,12 @@ function archiveTool() {
     const file = executable(join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe'))
     return file && { file, args: (zip, output) => ['-xf', zip, '-C', output] }
   }
+  const unzip = executable('unzip') || executable('/usr/bin/unzip')
+  if (unzip) return { file: unzip, args: (zip, output) => ['-qo', zip, '-d', output] }
+  const bsdtar = executable('bsdtar')
+  if (bsdtar) return { file: bsdtar, args: (zip, output) => ['-xf', zip, '-C', output] }
+  const python3 = executable('python3') || executable('/usr/bin/python3')
+  if (python3) return { file: python3, args: (zip, output) => ['-m', 'zipfile', '-e', zip, output] }
 }
 
 async function download(url, expectedHash, destination, signal, limit = 32 * 1024 * 1024) {
@@ -80,7 +87,9 @@ async function installAndroid(config, paths, signal) {
         throw new Error('无法解包 Android SDK Platform-Tools，请按手动步骤安装。')
       })
       const extracted = join(staging, 'platform-tools')
-      const stagedAdb = executable(join(extracted, basename(paths.adb)))
+      const adbTarget = join(extracted, basename(paths.adb))
+      if (process.platform !== 'win32') await chmod(adbTarget, 0o755).catch(() => {})
+      const stagedAdb = executable(adbTarget)
       if (!stagedAdb) throw new Error('解包后找不到 adb。')
       await command(stagedAdb, ['version'], { signal }).catch(() => {
         signal.throwIfAborted()

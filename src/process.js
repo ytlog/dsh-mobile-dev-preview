@@ -91,6 +91,7 @@ export function hdcPath(config = {}) {
   const home = homedir()
   const roots = [
     process.env.DEVECO_SDK_HOME,
+    process.env.DEVECO_STUDIO_HOME && join(process.env.DEVECO_STUDIO_HOME, 'sdk'),
     process.env.OHOS_BASE_SDK_HOME,
     process.env.OHOS_SDK_HOME,
     process.env.HOS_SDK_HOME,
@@ -107,18 +108,25 @@ export function hdcPath(config = {}) {
   } else if (process.platform === 'win32') {
     const local = process.env.LOCALAPPDATA || home
     const programFiles = process.env.ProgramFiles || 'C:\\Program Files'
+    const programFilesX86 = process.env['ProgramFiles(x86)']
     roots.push(
       join(programFiles, 'Huawei', 'DevEco Studio', 'sdk'),
+      programFilesX86 && join(programFilesX86, 'Huawei', 'DevEco Studio', 'sdk'),
       join(local, 'Huawei', 'DevEco Studio', 'sdk'),
       join(local, 'OpenHarmony', 'Sdk'),
       join(local, 'Huawei', 'Sdk', 'openharmony'),
       join(local, 'Huawei', 'Sdk', 'hmscore'),
+      join(home, 'command-line-tools', 'sdk'),
     )
   } else {
     roots.push(
+      '/opt/DevEco-Studio/sdk',
+      join(home, 'DevEco-Studio', 'sdk'),
+      '/opt/command-line-tools/sdk',
+      join(home, 'command-line-tools', 'sdk'),
       join(home, 'OpenHarmony', 'Sdk'),
       join(home, 'Huawei', 'Sdk', 'openharmony'),
-      join(home, 'command-line-tools', 'sdk'),
+      join(home, 'Huawei', 'Sdk', 'hmscore'),
     )
   }
   for (const root of roots) {
@@ -128,7 +136,9 @@ export function hdcPath(config = {}) {
   if (process.platform === 'darwin') {
     return executable('/opt/homebrew/bin/hdc') || executable('/usr/local/bin/hdc')
   }
-  if (process.platform !== 'win32') return executable('/usr/local/bin/hdc')
+  if (process.platform !== 'win32') {
+    return executable('/usr/local/bin/hdc') || executable('/usr/bin/hdc') || executable(join(home, '.local', 'bin', 'hdc'))
+  }
 }
 
 function existingFile(file) {
@@ -184,6 +194,9 @@ export function harmonyAgentSource(config = {}) {
       cursor = parent
     }
   }
+  if (process.env.DEVECO_STUDIO_HOME) {
+    addDir(join(process.env.DEVECO_STUDIO_HOME, 'plugins', 'screen-mirroring', 'lib'))
+  }
   const home = homedir()
   if (process.platform === 'darwin') {
     addDir('/Applications/DevEco-Studio.app/Contents/plugins/screen-mirroring/lib')
@@ -191,9 +204,12 @@ export function harmonyAgentSource(config = {}) {
   } else if (process.platform === 'win32') {
     const local = process.env.LOCALAPPDATA || home
     const programFiles = process.env.ProgramFiles || 'C:\\Program Files'
+    const programFilesX86 = process.env['ProgramFiles(x86)']
     addDir(join(programFiles, 'Huawei', 'DevEco Studio', 'plugins', 'screen-mirroring', 'lib'))
+    if (programFilesX86) addDir(join(programFilesX86, 'Huawei', 'DevEco Studio', 'plugins', 'screen-mirroring', 'lib'))
     addDir(join(local, 'Huawei', 'DevEco Studio', 'plugins', 'screen-mirroring', 'lib'))
   } else {
+    addDir('/opt/DevEco-Studio/plugins/screen-mirroring/lib')
     addDir(join(home, 'DevEco-Studio', 'plugins', 'screen-mirroring', 'lib'))
   }
   for (const dir of libDirs) {

@@ -35,7 +35,7 @@ dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.1.0-al
 | P | 短按电源键，亮屏或熄屏 | Android、HarmonyOS |
 | L | 锁屏 | Android、CoreDevice、iOS 模拟器（AXe） |
 
-Android 支持粘贴文字，CoreDevice 支持实体键盘输入。iOS 模拟器的 App 在 Simulator 窗口中操作。[scrcpy 快捷键](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/shortcuts.md)
+Android、HarmonyOS 与已安装 AXe 的 iOS 模拟器均支持文本粘贴和鼠标滚轮滑动，CoreDevice 支持实体键盘输入。[scrcpy 快捷键](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/shortcuts.md)
 
 ## 采集与文件
 
@@ -44,7 +44,7 @@ Android 支持粘贴文字，CoreDevice 支持实体键盘输入。iOS 模拟器
 - **打开相机**会启动 Android 上的相机 App。在预览里按下快门，再到相机实际使用的目录找照片，常见目录是 `DCIM` 或 `Pictures`。iPhone 可在本机拍摄，再从可访问的媒体目录下载。
 - **设备文件**可浏览 Android 共享存储、iOS 模拟器的媒体目录或已信任本机的 USB iPhone 媒体目录。单个文件最多 32 MiB，下载到桌面端或浏览器的下载位置。访问 USB iPhone 的媒体目录时，使用插件管理的 pymobiledevice3，或将 `DSH_MOBILE_PYTHON` 指向已安装 pymobiledevice3 的 Python。[Apple File Conduit 接口](https://doronz88.github.io/pymobiledevice3/latest/cli/afc/)
 
-支持实时预览的 Android 和 iPhone 可用视频流录屏。WDA 和 iOS 模拟器使用定时更新的截图录屏。单张截图模式可用「保存截图」。
+Android、iPhone、iOS 模拟器及实时推流模式的鸿蒙设备均使用实时视频流录屏；WDA 与截屏降级模式使用定时刷新截图录屏。单张截图模式可用「保存截图」。
 
 ## 设备配置
 
@@ -78,6 +78,7 @@ pymobiledevice3 developer core-device display serve-web --bind 127.0.0.1
 | `DSH_MOBILE_ADB` | adb 可执行文件 |
 | `DSH_MOBILE_SCRCPY_SERVER` | scrcpy 5.0.1 服务端文件 |
 | `DSH_MOBILE_HDC` | HarmonyOS `hdc` 可执行文件 |
+| `DSH_MOBILE_HARMONY_AGENT` | 鸿蒙实时推流所用的 `uitest_agent*.so` 或 `hosScrcpy*.jar` 路径（未设置时自动从本机 DevEco Studio 发现；设为空字符串则强制使用截屏降级模式） |
 | `DSH_MOBILE_PMD3` | pymobiledevice3 CLI 可执行文件 |
 | `DSH_MOBILE_PYTHON` | 已安装 pymobiledevice3 的 Python 解释器 |
 | `DSH_MOBILE_GO_IOS` | go-ios 的 `ios` 可执行文件 |

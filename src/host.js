@@ -114,11 +114,39 @@ export function createMobileHost(config = {}) {
     return session.ending
   }
 
+  async function findDevice(deviceId) {
+    if (deviceId.startsWith('android:')) {
+      const devices = await androidDevices(config)
+      return devices.find(entry => entry.id === deviceId)
+    }
+    if (deviceId.startsWith('ios-simulator:')) {
+      const devices = await simulatorDevices()
+      return devices.find(entry => entry.id === deviceId)
+    }
+    if (deviceId.startsWith('harmony:')) {
+      const devices = await harmonyDevices(config)
+      return devices.find(entry => entry.id === deviceId)
+    }
+    if (deviceId.startsWith('ios:')) {
+      const serial = deviceId.slice(4)
+      const devices = await iphoneDevices(config).catch(() => [])
+      const found = devices.find(entry => entry.id === deviceId)
+      if (found) return found
+      if (Object.hasOwn(config.wdaTargets, serial)) {
+        return { id: deviceId, serial, name: 'iPhone · WDA', platform: 'ios', state: 'device' }
+      }
+      return undefined
+    }
+    const { devices, errors } = await listDevices()
+    const found = devices.find(entry => entry.id === deviceId)
+    if (!found && errors[0]) throw new Error(errors[0])
+    return found
+  }
+
   async function start(peerId, deviceId, snapshot, replace, response) {
     if (typeof deviceId !== 'string') throw new Error('需要指定设备。')
-    const { devices, errors } = await listDevices()
-    const device = devices.find(entry => entry.id === deviceId)
-    if (!device) throw new Error(errors[0] || '设备已断开，请重新选择。')
+    const device = await findDevice(deviceId)
+    if (!device) throw new Error('设备已断开，请重新选择。')
     if (device.state !== 'device') throw new Error('设备未就绪，请解锁并检查 USB 调试授权。')
     while (true) {
       if (closing || response.destroyed) throw new Error('预览请求已取消。')

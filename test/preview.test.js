@@ -25,6 +25,7 @@ import { createMobileHost, validateInput } from '../src/host.js'
 import { ByteReader, coreDevicePackets, harmonyStreamPackets, hevcConfigurationAnnexB, hevcSampleAnnexB } from '../src/packets.js'
 import { startWda, wdaTargets } from '../src/wda.js'
 import { bootedIosSimulators, parseAxeDisplays, parseAxeVersion, simulatorInputArgs, startSimulator } from '../src/simulator.js'
+import { setupAssets } from '../src/setup-assets.js'
 
 test('video packets survive fragmented lengths and payloads', async () => {
   const stream = (async function* () {
@@ -1114,3 +1115,18 @@ rl.on('line', line => {
       await rm(directory, { recursive: true, force: true })
     }
   })
+
+test('setupAssets defines verified download targets for macOS, Windows, and Ubuntu Linux', () => {
+  for (const key of ['darwin-arm64', 'darwin-x64', 'win32-x64', 'win32-arm64', 'linux-x64', 'linux-arm64']) {
+    const entry = setupAssets[key]
+    assert.ok(entry, `missing setupAssets for ${key}`)
+    for (const tool of ['uv', 'ffmpeg']) {
+      assert.match(entry[tool].url, /^https:\/\//)
+      assert.match(entry[tool].sha256, /^[0-9a-f]{64}$/)
+    }
+  }
+  assert.equal(setupAssets['linux-x64'].goIos.binary, 'ios-amd64')
+  assert.equal(setupAssets['linux-arm64'].goIos.binary, 'ios-arm64')
+  assert.equal(setupAssets['win32-x64'].goIos.binary, 'ios.exe')
+  assert.equal(setupAssets['darwin-arm64'].goIos.binary, 'ios')
+})

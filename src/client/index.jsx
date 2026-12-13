@@ -250,6 +250,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   const geometry = useRef({ rotation: 0 })
   const format = useRef({})
   const pointer = useRef(null)
+  const wheelAt = useRef(0)
   const screenClicked = useRef(false)
   const keys = useRef(new Map())
   const heldShortcuts = useRef(new Set())
@@ -326,9 +327,10 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     if (!tab.visible) return
     const abort = new AbortController()
     void refresh(abort.signal)
-    const timer = setInterval(() => void refresh(abort.signal), 3500)
+    const interval = connected ? 15000 : 3500
+    const timer = setInterval(() => void refresh(abort.signal), interval)
     return () => { abort.abort(); clearInterval(timer) }
-  }, [tab.visible])
+  }, [tab.visible, !!connected])
 
   function notice(message) { setStatus(message); setError('') }
 
@@ -804,6 +806,38 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     return () => { running = false; clearTimeout(timer) }
   }, [tab.visible, connected?.id, marking])
 
+  function wheel(event) {
+    if (!ready || marking || !canControl || pointer.current || !geometry.current.valid) return
+    const queue = operation.current?.queue
+    if (!queue) return
+    const dx = event.deltaX || 0
+    const dy = event.deltaY || 0
+    if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return
+    event.preventDefault()
+    const now = Date.now()
+    if (now - wheelAt.current < 160) return
+    const rect = canvas.current.getBoundingClientRect()
+    const origin = currentPoint(event, false, rect)
+    if (!origin) return
+    wheelAt.current = now
+    const vertical = Math.abs(dy) >= Math.abs(dx)
+    const step = vertical
+      ? Math.max(-0.28, Math.min(0.28, -Math.sign(dy) * Math.min(0.28, Math.max(0.1, Math.abs(dy) / 500))))
+      : Math.max(-0.28, Math.min(0.28, -Math.sign(dx) * Math.min(0.28, Math.max(0.1, Math.abs(dx) / 500))))
+    const clampAxis = value => Math.max(0.05, Math.min(0.95, value))
+    const start = { x: clampAxis(origin.x), y: clampAxis(origin.y) }
+    const mid = vertical
+      ? { x: start.x, y: clampAxis(start.y + step * 0.5) }
+      : { x: clampAxis(start.x + step * 0.5), y: start.y }
+    const end = vertical
+      ? { x: start.x, y: clampAxis(start.y + step) }
+      : { x: clampAxis(start.x + step), y: start.y }
+    if (Math.hypot(end.x - start.x, end.y - start.y) < 0.02) return
+    queue.push(touch(start, 'down'))
+    queue.push(touch(mid, 'move'))
+    queue.push(touch(end, 'up'))
+  }
+
   function keyboard(event, pressed) {
     if (!canControl || event.nativeEvent.isComposing) return
     // Keep keyboard navigation available when the canvas is reached by Tab or Shift+Tab.
@@ -976,6 +1010,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
           <div className="mdp-frame" hidden={!ready}>
             <canvas ref={canvas} className="mdp-surface" data-interactive={canControl}
               tabIndex={0} aria-label={t('stage.surfaceAria')} onPointerDown={down} onPointerMove={move}
+              onWheel={wheel}
               aria-description={canControl ? t('stage.surfaceInteractive') : undefined}
               onPointerLeave={() => { if (marking) setHovered(null) }}
               onPointerUp={event => up(event)} onPointerCancel={event => up(event, true)}

@@ -20,10 +20,10 @@ No more taking screenshots on your phone, transferring files to your computer, o
 
 | Device & OS | Preview & Control | Annotations | Capture & Files |
 | --- | --- | --- | --- |
-| **Android** (phone or emulator, macOS / Windows) | Live video via scrcpy; touch, swipe, text paste, and hardware shortcuts | Auto-snap to UI controls, manual box, or point | PNG screenshot, live video recording, camera launch, shared storage browsing |
-| **iOS Simulator** (macOS) | Periodic screenshot refresh; tap, long-press, swipe, text input, and Home/Lock when AXe is installed | Auto-snap to UI controls with AXe; manual box or point | PNG screenshot, periodic-frame recording, Simulator Media browsing |
-| **iPhone on iOS 27+** (USB, macOS / Windows) | Live HEVC video via CoreDevice; touch, swipe, keyboard, and supported shortcuts | Manual box or point | PNG screenshot, live video recording, USB Media browsing |
-| **HarmonyOS** (phone or emulator, macOS / Windows) | Continuous frame preview via `hdc` + `snapshot_display`; tap, long-press, swipe, text paste, and hardware shortcuts | Auto-snap to ArkUI controls, manual box, or point | PNG screenshot, periodic-frame recording, accessible device file browsing |
+| **Android** (phone or emulator, macOS / Windows / Ubuntu) | Live video via scrcpy; touch, swipe, wheel scroll, text paste, and hardware shortcuts | Auto-snap to UI controls, manual box, or point | PNG screenshot, live video recording, camera launch, shared storage browsing |
+| **iOS Simulator** (macOS) | Live 60fps H.264 video via CoreSimulator + VideoToolbox; live cursor-following drag, tap, wheel scroll, text input, and Home/Lock via persistent `axe serve` | Auto-snap to UI controls with AXe; manual box or point | PNG screenshot, live video recording, Simulator Media browsing |
+| **iPhone on iOS 27+** (USB, macOS / Windows / Ubuntu) | Live HEVC video via CoreDevice (with H.264 FFmpeg fallback); touch, swipe, wheel scroll, keyboard, and supported shortcuts | Manual box or point | PNG screenshot, live video recording, USB Media browsing |
+| **HarmonyOS** (phone or emulator, macOS / Windows / Ubuntu) | Live real-time streaming via `uitest_agent` over `hdc fport` (with `snapshot_display` fallback); tap, long-press, swipe, wheel scroll, text paste, and hardware shortcuts | Auto-snap to ArkUI controls, manual box, or point | PNG screenshot, live video recording, accessible device file browsing |
 
 > [!NOTE]
 > Have an older iPhone, need H.264 fallback decoding, or want to attach an existing WebDriverAgent session? See [Device setup and fallback modes](docs/advanced.md#device-setup).
@@ -46,10 +46,10 @@ Open **Device Preview** from the conversation header or composer toolbar, then c
 
 | Device | First-time setup |
 | --- | --- |
-| **Android (macOS / Windows)** | Start an Android emulator or connect an unlocked phone over USB. On a physical phone, enable **USB debugging** and accept the authorization prompt. Use **Environment Setup → Android** to install missing Platform-Tools and the scrcpy server. |
-| **iOS Simulator (macOS)** | Install an iOS Simulator runtime in Xcode, boot a simulator, and refresh the device list in Harness. To enable touch, keyboard, text input, and UI control snapping inside the preview pane, install **AXe** and check capabilities in **Environment Setup → iOS Simulator**. |
-| **iPhone, iOS 27+ (macOS / Windows)** | Connect over USB, unlock the phone, tap **Trust This Computer**, and enable **Developer Mode**. In **Environment Setup → iPhone**, click **Install iPhone tools**, then **Prepare iPhone**. |
-| **HarmonyOS (macOS / Windows)** | Install DevEco Studio or Command Line Tools (`hdc` is auto-detected), then start a HarmonyOS emulator or connect a USB device with Developer Mode enabled. Verify capabilities in **Environment Setup → HarmonyOS**. |
+| **Android (macOS / Windows / Ubuntu)** | Start an Android emulator or connect an unlocked phone over USB. On a physical phone, enable **USB debugging** and accept the authorization prompt. Use **Environment Setup → Android** to install missing Platform-Tools and the scrcpy server. |
+| **iOS Simulator (macOS)** | Install an iOS Simulator runtime in Xcode, boot a simulator, and refresh the device list in Harness. Live 60fps H.264 streaming activates automatically when Xcode Command Line Tools (`clang`) are available; install **AXe** in **Environment Setup → iOS Simulator** for live touch, keyboard, text input, and UI control snapping. |
+| **iPhone, iOS 27+ (macOS / Windows / Ubuntu)** | Connect over USB, unlock the phone, tap **Trust This Computer**, and enable **Developer Mode** (on Ubuntu, ensure `usbmuxd` is installed and running). In **Environment Setup → iPhone**, click **Install iPhone tools**, then **Prepare iPhone**. |
+| **HarmonyOS (macOS / Windows / Ubuntu)** | Install DevEco Studio or Command Line Tools (`hdc` is auto-detected; real-time streaming auto-discovers `uitest_agent` from DevEco Studio or `DSH_MOBILE_HARMONY_AGENT`), then start a HarmonyOS emulator or connect a USB device with Developer Mode enabled. Verify capabilities in **Environment Setup → HarmonyOS**. |
 
 Pick your device from the list and click **Connect**. On Windows, use **Open driver updates** or **Get Apple Devices** in Environment Setup. If the device still does not appear, see [Device setup and troubleshooting](docs/advanced.md#device-setup).
 

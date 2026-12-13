@@ -756,6 +756,7 @@ var HOST_ERROR_EN = Object.freeze({
   "\u89C6\u9891\u6570\u636E\u957F\u5EA6\u65E0\u6548\u3002": "Invalid video packet length.",
   "\u89C6\u9891\u6D41\u63D0\u524D\u5173\u95ED\u3002": "Video stream closed unexpectedly.",
   "iPhone \u89C6\u9891\u5305\u957F\u5EA6\u65E0\u6548\u3002": "Invalid iPhone video packet length.",
+  "\u9E3F\u8499\u89C6\u9891\u5E27\u957F\u5EA6\u65E0\u6548\u3002": "Invalid HarmonyOS video frame length.",
   "iPhone HEVC \u914D\u7F6E\u4E0D\u5B8C\u6574\u3002": "Incomplete iPhone HEVC configuration.",
   "iPhone HEVC \u53C2\u6570\u96C6\u635F\u574F\u3002": "Corrupted iPhone HEVC parameter sets.",
   "iPhone HEVC \u89C6\u9891\u5305\u635F\u574F\u3002": "Corrupted iPhone HEVC video packet.",
@@ -2943,6 +2944,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   const geometry = (0, import_react7.useRef)({ rotation: 0 });
   const format = (0, import_react7.useRef)({});
   const pointer = (0, import_react7.useRef)(null);
+  const wheelAt = (0, import_react7.useRef)(0);
   const screenClicked = (0, import_react7.useRef)(false);
   const keys = (0, import_react7.useRef)(/* @__PURE__ */ new Map());
   const heldShortcuts = (0, import_react7.useRef)(/* @__PURE__ */ new Set());
@@ -3018,12 +3020,13 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     if (!tab.visible) return;
     const abort = new AbortController();
     void refresh(abort.signal);
-    const timer = setInterval(() => void refresh(abort.signal), 3500);
+    const interval = connected ? 15e3 : 3500;
+    const timer = setInterval(() => void refresh(abort.signal), interval);
     return () => {
       abort.abort();
       clearInterval(timer);
     };
-  }, [tab.visible]);
+  }, [tab.visible, !!connected]);
   function notice(message) {
     setStatus(message);
     setError("");
@@ -3487,6 +3490,31 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       clearTimeout(timer);
     };
   }, [tab.visible, connected?.id, marking]);
+  function wheel(event) {
+    if (!ready || marking || !canControl || pointer.current || !geometry.current.valid) return;
+    const queue = operation.current?.queue;
+    if (!queue) return;
+    const dx = event.deltaX || 0;
+    const dy = event.deltaY || 0;
+    if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+    event.preventDefault();
+    const now = Date.now();
+    if (now - wheelAt.current < 160) return;
+    const rect = canvas.current.getBoundingClientRect();
+    const origin = currentPoint(event, false, rect);
+    if (!origin) return;
+    wheelAt.current = now;
+    const vertical = Math.abs(dy) >= Math.abs(dx);
+    const step = vertical ? Math.max(-0.28, Math.min(0.28, -Math.sign(dy) * Math.min(0.28, Math.max(0.1, Math.abs(dy) / 500)))) : Math.max(-0.28, Math.min(0.28, -Math.sign(dx) * Math.min(0.28, Math.max(0.1, Math.abs(dx) / 500))));
+    const clampAxis = (value) => Math.max(0.05, Math.min(0.95, value));
+    const start = { x: clampAxis(origin.x), y: clampAxis(origin.y) };
+    const mid = vertical ? { x: start.x, y: clampAxis(start.y + step * 0.5) } : { x: clampAxis(start.x + step * 0.5), y: start.y };
+    const end = vertical ? { x: start.x, y: clampAxis(start.y + step) } : { x: clampAxis(start.x + step), y: start.y };
+    if (Math.hypot(end.x - start.x, end.y - start.y) < 0.02) return;
+    queue.push(touch(start, "down"));
+    queue.push(touch(mid, "move"));
+    queue.push(touch(end, "up"));
+  }
   function keyboard(event, pressed) {
     if (!canControl || event.nativeEvent.isComposing) return;
     if (event.key === "Tab" && (event.shiftKey || !screenClicked.current) && (pressed || !keys.current.has(event.code))) return;
@@ -3714,6 +3742,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       "aria-label": t("stage.surfaceAria"),
       onPointerDown: down,
       onPointerMove: move,
+      onWheel: wheel,
       "aria-description": canControl ? t("stage.surfaceInteractive") : void 0,
       onPointerLeave: () => {
         if (marking) setHovered(null);

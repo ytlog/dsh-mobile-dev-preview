@@ -450,7 +450,7 @@ function connectTcp(port, timeoutMs = 1500) {
   })
 }
 
-function createUitestRpcClient(port) {
+function createUitestRpcClient(port, onReset) {
   let socket
   let sequence = 1
   let pending
@@ -464,11 +464,13 @@ function createUitestRpcClient(port) {
   }
 
   function resetSocket(error) {
+    const hadSocket = !!socket
     if (socket) {
       socket.removeAllListeners()
       socket.destroy()
       socket = undefined
     }
+    if (hadSocket) onReset?.()
     failPending(error || new Error('HarmonyOS 控制通道已断开。'))
   }
 
@@ -785,17 +787,23 @@ async function startHarmonyStream(run, config, localDir, signal) {
     await run(['fport', `tcp:${port}`, remoteNode], { signal, timeout: 4000 })
     forwarded = true
 
-    control = createUitestRpcClient(port)
-    try {
+    control = createUitestRpcClient(port, () => { driverRef = undefined })
+    async function ensureDriver() {
+      if (driverRef) return driverRef
+      if (!control) return undefined
       driverRef = await control.call('callHypiumApi', {
         api: 'Driver.create', this: null, args: [], message_type: 'hypium',
       }, 3000)
-      if (driverRef) {
+      if (driverRef && !displaySize) {
         const size = await control.call('callHypiumApi', {
           api: 'Driver.getDisplaySize', this: driverRef, args: [], message_type: 'hypium',
         }, 2500)
         if (size?.x > 0 && size?.y > 0) displaySize = { width: Number(size.x), height: Number(size.y) }
       }
+      return driverRef
+    }
+    try {
+      await ensureDriver()
     } catch {
       driverRef = undefined
     }
@@ -920,12 +928,14 @@ async function startHarmonyStream(run, config, localDir, signal) {
       ended,
       getDisplaySize: () => displaySize,
       async rpcInput(input, down) {
-        if (!control || !driverRef) return false
+        if (!control) return false
         const action = harmonyRpcInput(input, down, displaySize)
         if (!action) return false
+        const ref = await ensureDriver()
+        if (!ref) return false
         await control.call('callHypiumApi', {
           api: action.api,
-          this: driverRef,
+          this: ref,
           args: action.args,
           message_type: 'hypium',
         }, action.api === 'Driver.longClick' ? 6000 : 4000)

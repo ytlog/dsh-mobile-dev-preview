@@ -512,6 +512,7 @@ const HOST_ERROR_EN = Object.freeze({
   '视频数据长度无效。': 'Invalid video packet length.',
   '视频流提前关闭。': 'Video stream closed unexpectedly.',
   'iPhone 视频包长度无效。': 'Invalid iPhone video packet length.',
+  '鸿蒙视频帧长度无效。': 'Invalid HarmonyOS video frame length.',
   'iPhone HEVC 配置不完整。': 'Incomplete iPhone HEVC configuration.',
   'iPhone HEVC 参数集损坏。': 'Corrupted iPhone HEVC parameter sets.',
   'iPhone HEVC 视频包损坏。': 'Corrupted iPhone HEVC video packet.',

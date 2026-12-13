@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { chmod, mkdir, mkdtemp, readFile, rename, rm, stat } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -249,6 +249,14 @@ async function ensureSimStreamBinary(config, signal) {
         await rename(staging, outPath).catch(async () => {
           await rm(staging, { force: true }).catch(() => {})
         })
+        // Prune stale cached binaries from previous ios-sim-stream.m versions.
+        const keep = `ios-sim-stream-${hash}`
+        const existing = await readdir(destDir).catch(() => [])
+        for (const name of existing) {
+          if (name.startsWith('ios-sim-stream-') && name !== keep) {
+            await rm(join(destDir, name), { force: true }).catch(() => {})
+          }
+        }
         return outPath
       } catch {
         await rm(staging, { force: true }).catch(() => {})
@@ -438,11 +446,21 @@ export async function startSimulator(device, config = {}, signal) {
   let activeDown
   let activeTouch
   let cachedScreen
+  let closed = false
 
-  const [stream, serve] = await Promise.all([
+  const [stream, initialServe] = await Promise.all([
     startSimulatorStream(device.serial, config, signal),
     axe ? startAxeServe(axe, device.serial, signal) : null,
   ])
+  let serve = initialServe
+  const supportsServe = !!initialServe
+
+  async function activeServe() {
+    if (closed || !axe || !supportsServe) return null
+    if (serve?.alive) return serve
+    serve = await startAxeServe(axe, device.serial).catch(() => null)
+    return serve?.alive ? serve : null
+  }
 
   async function screenshot(requestSignal) {
     const directory = await mkdtemp(join(tmpdir(), 'dsh-simulator-'))
@@ -457,6 +475,8 @@ export async function startSimulator(device, config = {}, signal) {
     } finally { await rm(directory, { recursive: true, force: true }) }
   }
 
+  let displayPending
+
   async function readDisplay(requestSignal, expectedAspect) {
     if (cachedScreen && expectedAspect) {
       const sameOrientation = (cachedScreen.width > cachedScreen.height) === (expectedAspect > 1)
@@ -464,25 +484,34 @@ export async function startSimulator(device, config = {}, signal) {
     } else if (cachedScreen && !expectedAspect) {
       return cachedScreen
     }
-    if (serve?.alive) {
-      try {
-        const result = await serve.runLine('displays', 4000)
-        const screen = parseAxeDisplays(JSON.stringify(result))
-        if (screen) {
-          cachedScreen = screen
-          return screen
-        }
-      } catch {}
-    }
-    const { stdout } = await command(axe, ['--output', 'json', 'displays', '--udid', device.serial],
-      { signal: requestSignal, timeout: 5000 })
-    const screen = parseAxeDisplays(stdout)
-    if (!screen) throw new Error('无法获取 iOS 模拟器屏幕尺寸。')
-    cachedScreen = screen
-    return screen
+    if (displayPending) return displayPending
+    displayPending = (async () => {
+      const runner = await activeServe()
+      if (runner) {
+        try {
+          const result = await runner.runLine('displays', 4000)
+          const screen = parseAxeDisplays(JSON.stringify(result))
+          if (screen) {
+            cachedScreen = screen
+            return screen
+          }
+        } catch {}
+      }
+      const { stdout } = await command(axe, ['--output', 'json', 'displays', '--udid', device.serial],
+        { signal: requestSignal, timeout: 5000 })
+      const screen = parseAxeDisplays(stdout)
+      if (!screen) throw new Error('无法获取 iOS 模拟器屏幕尺寸。')
+      cachedScreen = screen
+      return screen
+    })().finally(() => { displayPending = undefined })
+    return displayPending
   }
 
+  // Pre-warm display dimensions so the first tap skips an extra round-trip.
+  if (serve?.alive) void readDisplay(signal).catch(() => {})
+
   async function close() {
+    closed = true
     activeDown = undefined
     activeTouch = undefined
     cachedScreen = undefined
@@ -505,12 +534,23 @@ export async function startSimulator(device, config = {}, signal) {
       let tree
       let screen
       try {
-        const [treePromise, display] = await Promise.all([
-          command(axe, ['describe-ui', '--minimal-keys', '--udid', device.serial],
-            { signal: requestSignal, timeout: 12000, maxBuffer: 8 * 1024 * 1024 }),
+        const runner = await activeServe()
+        const describePromise = runner
+          ? runner.runLine('describe-ui --minimal-keys', 12000)
+            .then(result => result?.data?.result ?? result?.data ?? result)
+            .catch(async () => {
+              const { stdout } = await command(axe, ['describe-ui', '--minimal-keys', '--udid', device.serial],
+                { signal: requestSignal, timeout: 12000, maxBuffer: 8 * 1024 * 1024 })
+              return JSON.parse(stdout)
+            })
+          : command(axe, ['describe-ui', '--minimal-keys', '--udid', device.serial],
+            { signal: requestSignal, timeout: 12000, maxBuffer: 8 * 1024 * 1024 })
+            .then(({ stdout }) => JSON.parse(stdout))
+        const [parsedTree, display] = await Promise.all([
+          describePromise,
           readDisplay(requestSignal).catch(() => undefined),
         ])
-        tree = JSON.parse(treePromise.stdout)
+        tree = parsedTree
         screen = display
       } catch {
         requestSignal?.throwIfAborted()
@@ -533,13 +573,14 @@ export async function startSimulator(device, config = {}, signal) {
         if (value.phase === 'down') {
           activeDown = { ...value, at: Date.now() }
           activeTouch = undefined
-          if (serve?.alive) {
+          const runner = await activeServe()
+          if (runner) {
             try {
               const screen = await readDisplay(undefined, value.width / value.height)
               if (screen.id !== undefined && screen.uuid) {
                 const x = clampPoint(value.x, screen.width)
                 const y = clampPoint(value.y, screen.height)
-                const res = await serve.runLine(
+                const res = await runner.runLine(
                   `touch -x ${x} -y ${y} --down --input-mode selected --screen-id ${screen.id} --screen-uuid ${screen.uuid}`,
                   4000,
                 )
@@ -551,12 +592,13 @@ export async function startSimulator(device, config = {}, signal) {
           return
         }
         if (value.phase === 'move') {
-          if (activeTouch && serve?.alive) {
+          const runner = activeTouch ? await activeServe() : null
+          if (activeTouch && runner) {
             const { token, screen } = activeTouch
             const x = clampPoint(value.x, screen.width)
             const y = clampPoint(value.y, screen.height)
             try {
-              await serve.runLine(
+              await runner.runLine(
                 `touch -x ${x} -y ${y} --down --input-mode selected --screen-id ${screen.id} --screen-uuid ${screen.uuid} --contact-token ${token}`,
                 3000,
               )
@@ -568,12 +610,13 @@ export async function startSimulator(device, config = {}, signal) {
         const touch = activeTouch
         activeDown = undefined
         activeTouch = undefined
-        if (touch && serve?.alive) {
+        const runner = await activeServe()
+        if (touch && runner) {
           const { token, screen } = touch
           const x = clampPoint(value.x, screen.width)
           const y = clampPoint(value.y, screen.height)
           try {
-            await serve.runLine(
+            await runner.runLine(
               `touch -x ${x} -y ${y} --up --input-mode selected --screen-id ${screen.id} --screen-uuid ${screen.uuid} --contact-token ${token}`,
               4000,
             )
@@ -584,9 +627,9 @@ export async function startSimulator(device, config = {}, signal) {
         const screen = await readDisplay(undefined, value.width / value.height)
         const args = simulatorInputArgs({ ...value, at: Date.now() }, down, screen, device.serial)
         if (!args) return
-        if (serve?.alive) {
+        if (runner) {
           try {
-            await serve.runLine(args.slice(0, -2).join(' '), 6000)
+            await runner.runLine(args.slice(0, -2).join(' '), 6000)
             return
           } catch {}
         }
@@ -609,8 +652,9 @@ export async function startSimulator(device, config = {}, signal) {
         }
         try {
           await pbcopy(device.serial, cleaned)
-          if (serve?.alive) {
-            await serve.runLine('key-combo --modifiers 227 --key 25', 6000)
+          const runner = await activeServe()
+          if (runner) {
+            await runner.runLine('key-combo --modifiers 227 --key 25', 6000)
           } else {
             await command(axe, ['key-combo', '--modifiers', '227', '--key', '25', '--udid', device.serial],
               { timeout: 6000 })
@@ -622,9 +666,10 @@ export async function startSimulator(device, config = {}, signal) {
       }
       const args = simulatorInputArgs(value, undefined, undefined, device.serial)
       if (!args) return
-      if (serve?.alive) {
+      const runner = await activeServe()
+      if (runner) {
         try {
-          await serve.runLine(args.slice(0, -2).join(' '), 6000)
+          await runner.runLine(args.slice(0, -2).join(' '), 6000)
           return
         } catch {}
       }
