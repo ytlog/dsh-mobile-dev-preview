@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0-alpha.9
+
+- Upgrades HarmonyOS preview from screenshot polling to real-time `uitest_agent` streaming over `hdc fport` (auto-discovered from local DevEco Studio or `DSH_MOBILE_HARMONY_AGENT`) with single-slot latest-frame backpressure and persistent socket RPC input, with automatic fallback to `snapshot_display`.
+- Upgrades iOS Simulator preview on macOS to 60fps hardware-encoded H.264 streaming via `CoreSimulator` (`IOSurface`) + `VideoToolbox` into the WebCodecs decoder (no Screen Recording permission required), and adds persistent `axe serve` live cursor-following touch (`down` / `move` / `up`) with automatic fallback.
+
 ## 0.1.0-alpha.8
 
 - Adds iOS Simulator touch, long-press, swipe, Home/Lock buttons, keyboard/text input (with clipboard paste fallback for non-ASCII text), and accessibility UI layout snapping on macOS via AXe (`v2.2.0`), with one-click installation in Environment Setup.
