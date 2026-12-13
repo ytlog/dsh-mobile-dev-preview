@@ -53,19 +53,33 @@ function harmonyDeviceSummary(harmony, t) {
   return parts.join(' · ')
 }
 
+function simulatorDeviceLabel(target, details, t) {
+  if (!target) return ''
+  const name = displayDeviceName({ ...target, simulator: true }, t)
+  const points = details?.points
+  const resolution = points ? `${points.width}×${points.height} pt${points.scale ? ' @' + points.scale + 'x' : ''}` : ''
+  return [name, target.version ? 'iOS ' + target.version : '', resolution].filter(Boolean).join(' · ')
+}
+
 export function SetupPanel({ report, checking, running, error, notice, onCheck, onAction, onClose,
   initialTab, androidReady, phones, selectedId, t = defaultT }) {
   const [kind, setKind] = useState(initialTab)
   const [phoneChoice, setPhoneChoice] = useState('')
   const [harmonyChoice, setHarmonyChoice] = useState('')
+  const [simulatorChoice, setSimulatorChoice] = useState('')
   const android = kind === 'android'
   const ios = kind === 'ios'
+  const simulator = kind === 'simulator'
   const harmony = kind === 'harmony'
   const windows = report?.platform === 'win32'
   const job = running || report?.installing
   const busy = checking || !!job
   const phone = phones.find(entry => entry.id === phoneChoice) ||
     phones.find(entry => entry.id === selectedId) || (phones.length === 1 ? phones[0] : undefined)
+  const simulatorReport = report?.simulator
+  const simulatorTargets = simulatorReport?.targets || []
+  const selectedSimulator = simulatorTargets.find(entry => entry.serial === simulatorChoice)?.serial
+    || simulatorReport?.target?.serial || ''
   const harmonyReport = report?.harmony
   const harmonyTargets = harmonyReport?.targets || []
   const selectedHarmony = harmonyTargets.find(entry => entry.serial === harmonyChoice)?.serial
@@ -78,8 +92,11 @@ export function SetupPanel({ report, checking, running, error, notice, onCheck, 
     if (status === 'optional' || status === 'outdated') return <Guide name={action}>{t('setup.download')}</Guide>
   }
 
-  function recheck(target = selectedHarmony) {
-    onCheck(target ? { harmonyTarget: target } : undefined)
+  function recheck({ harmonyTarget = selectedHarmony, simulatorTarget = selectedSimulator } = {}) {
+    const options = {}
+    if (harmonyTarget) options.harmonyTarget = harmonyTarget
+    if (simulatorTarget) options.simulatorTarget = simulatorTarget
+    onCheck(Object.keys(options).length ? options : undefined)
   }
 
   return <section className="mdp-setup" aria-label={t('setup.title')}>
@@ -92,6 +109,9 @@ export function SetupPanel({ report, checking, running, error, notice, onCheck, 
     <div className="mdp-setup-tabs" role="group" aria-label={t('setup.platformAria')}>
       <Button size="sm" aria-pressed={android} onClick={() => setKind('android')}>Android</Button>
       <Button size="sm" aria-pressed={ios} onClick={() => setKind('ios')}>iPhone</Button>
+      {(!report || simulatorReport) && <Button size="sm" aria-pressed={simulator} onClick={() => setKind('simulator')}>
+        {t('setup.simulatorTab')}
+      </Button>}
       <Button size="sm" aria-pressed={harmony} onClick={() => setKind('harmony')}>{t('setup.harmonyTab')}</Button>
     </div>
     {job && <p className="mdp-setup-progress" role="status"><StateDot state="ongoing" size={12} />
@@ -148,16 +168,49 @@ export function SetupPanel({ report, checking, running, error, notice, onCheck, 
           action={installOption('goIos', report.ios.canInstallGoIos, report.ios.goIos)} />
         <Requirement name={t('setup.ffmpeg')} status={report.ios.ffmpeg} t={t}
           action={installOption('ffmpeg', report.ios.canInstallFfmpeg, report.ios.ffmpeg)} />
-        {report.ios.axe && <Requirement name={t('setup.axe')} status={report.ios.axe} t={t}
-          action={installOption('axe', report.ios.canInstallAxe, report.ios.axe)} />}
       </ul>
-    </> : harmonyReport ? <>
+    </> : simulator && simulatorReport ? <>
+      {(simulatorTargets.length > 1 || simulatorReport.canInstallAxe) && <div className="mdp-setup-actions">
+        {simulatorTargets.length > 1 && <select aria-label={t('setup.chooseSimulator')} value={selectedSimulator}
+          disabled={busy} onChange={event => {
+            const next = event.target.value
+            setSimulatorChoice(next)
+            recheck({ simulatorTarget: next })
+          }}>
+          {simulatorTargets.map(entry => <option value={entry.serial} key={entry.serial}>
+            {displayDeviceName({ ...entry, simulator: true }, t)}{entry.version ? ' · iOS ' + entry.version : ''}
+          </option>)}
+        </select>}
+        {simulatorReport.canInstallAxe && <Button size="sm" variant="primary" disabled={busy} onClick={() => onAction('axe')}>
+          {t('setup.installAxe')}
+        </Button>}
+      </div>}
+      <ul className="mdp-setup-checks">
+        <Requirement name={t('setup.simulatorSimctl')} status={simulatorReport.simctl} t={t} />
+        <Requirement name={t('setup.simulatorDevice')} status={simulatorReport.device} t={t} />
+        <Requirement
+          name={simulatorReport.axeVersion ? `${t('setup.simulatorAxe')} (${simulatorReport.axeVersion})` : t('setup.simulatorAxe')}
+          status={simulatorReport.axe} t={t}
+          action={!simulatorReport.canInstallAxe && simulatorReport.axe === 'optional' ? <Guide name="axe">{t('setup.download')}</Guide> : null} />
+        <Requirement name={t('setup.simulatorSnapshot')} status={simulatorReport.capabilities.snapshot} t={t} />
+        <Requirement name={t('setup.simulatorInput')} status={simulatorReport.capabilities.input} t={t} />
+        <Requirement name={t('setup.simulatorLayout')} status={simulatorReport.capabilities.layout} t={t} />
+        <Requirement name={t('setup.simulatorFiles')} status={simulatorReport.capabilities.files} t={t} />
+      </ul>
+      <p className="mdp-status">
+        {simulatorReport.simctl === 'missing' ? t('setup.simulatorMissingSimctl')
+          : simulatorReport.device === 'pending' ? t('setup.simulatorBootHint')
+          : simulatorReport.axe === 'optional'
+            ? t('setup.simulatorInstallAxeHint', { device: simulatorDeviceLabel(simulatorReport.target, simulatorReport.details, t) })
+          : t('setup.simulatorDetected', { device: simulatorDeviceLabel(simulatorReport.target, simulatorReport.details, t) })}
+      </p>
+    </> : harmony && harmonyReport ? <>
       {harmonyTargets.length > 1 && <div className="mdp-setup-actions">
         <select aria-label={t('setup.chooseHarmony')} value={selectedHarmony}
           disabled={busy} onChange={event => {
             const next = event.target.value
             setHarmonyChoice(next)
-            recheck(next)
+            recheck({ harmonyTarget: next })
           }}>
           {harmonyTargets.map(entry => <option value={entry.serial} key={entry.serial}>
             {entry.serial}{entry.transport ? ' · ' + entry.transport.toUpperCase() : ''}

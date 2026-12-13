@@ -47,7 +47,7 @@
 | 设备类型 | 首次配置步骤 |
 | --- | --- |
 | **Android（macOS / Windows）** | 启动 Android 模拟器，或用数据线连接已解锁的手机（需开启 **USB 调试** 并在手机上点击允许授权）。在 **环境配置 → Android** 中补装缺失的 Platform-Tools 和 scrcpy 服务端。 |
-| **iOS 模拟器（macOS）** | 在 Xcode 中安装 iOS 模拟器运行时并启动一台模拟器，随后回到 Harness 刷新设备列表。如需在右侧栏直接点按操作和吸附控件，可在 **环境配置 → iPhone** 中一键安装 **AXe**。 |
+| **iOS 模拟器（macOS）** | 在 Xcode 中安装 iOS 模拟器运行时并启动一台模拟器，随后回到 Harness 刷新设备列表。如需在右侧栏直接点按操作和吸附控件，可在 **环境配置 → iOS 模拟器** 中一键安装 **AXe** 并核对各项底层能力。 |
 | **iPhone 真机，iOS 27+（macOS / Windows）** | 用 USB 连接手机，解锁后点击 **信任此电脑** 并开启 **开发者模式**。在 **环境配置 → iPhone** 中点击 **安装 iPhone 工具**，然后点击 **准备 iPhone**。 |
 | **HarmonyOS（macOS / Windows）** | 安装 DevEco Studio 或 Command Line Tools（自动探测内置 `hdc`），启动鸿蒙模拟器或通过 USB 连接已开启开发者模式的鸿蒙设备。在 **环境配置 → 鸿蒙** 可核对各项底层能力。 |
 

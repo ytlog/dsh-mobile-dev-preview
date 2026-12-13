@@ -47,7 +47,7 @@ Open **Device Preview** from the conversation header or composer toolbar, then c
 | Device | First-time setup |
 | --- | --- |
 | **Android (macOS / Windows)** | Start an Android emulator or connect an unlocked phone over USB. On a physical phone, enable **USB debugging** and accept the authorization prompt. Use **Environment Setup → Android** to install missing Platform-Tools and the scrcpy server. |
-| **iOS Simulator (macOS)** | Install an iOS Simulator runtime in Xcode, boot a simulator, and refresh the device list in Harness. To enable touch, keyboard, text input, and UI control snapping inside the preview pane, install **AXe** in **Environment Setup → iPhone**. |
+| **iOS Simulator (macOS)** | Install an iOS Simulator runtime in Xcode, boot a simulator, and refresh the device list in Harness. To enable touch, keyboard, text input, and UI control snapping inside the preview pane, install **AXe** and check capabilities in **Environment Setup → iOS Simulator**. |
 | **iPhone, iOS 27+ (macOS / Windows)** | Connect over USB, unlock the phone, tap **Trust This Computer**, and enable **Developer Mode**. In **Environment Setup → iPhone**, click **Install iPhone tools**, then **Prepare iPhone**. |
 | **HarmonyOS (macOS / Windows)** | Install DevEco Studio or Command Line Tools (`hdc` is auto-detected), then start a HarmonyOS emulator or connect a USB device with Developer Mode enabled. Verify capabilities in **Environment Setup → HarmonyOS**. |
 

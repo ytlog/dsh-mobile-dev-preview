@@ -1,9 +1,11 @@
 import { spawn } from 'node:child_process'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { accessSync, constants } from 'node:fs'
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, dirname, isAbsolute, join } from 'node:path'
 import { simulatorButtons } from './device-commands.js'
 import { axePath, command, executable } from './process.js'
+import { managedPaths } from './tool-paths.js'
 
 const XCRUN = '/usr/bin/xcrun'
 const IOS_RUNTIME = /^com\.apple\.CoreSimulator\.SimRuntime\.iOS-(\d+(?:-\d+)*)$/u
@@ -46,6 +48,10 @@ export async function simulatorDevices() {
     // Macs without a configured Xcode or runtime can still use physical devices.
     return []
   }
+}
+
+export function parseAxeVersion(output) {
+  return String(output || '').trim().match(/v?(\d+\.\d+(?:\.\d+)?[a-z0-9._-]*)/i)?.[1] || undefined
 }
 
 export function parseAxeDisplays(output) {
@@ -109,6 +115,132 @@ function pbcopy(serial, text, signal) {
     child.once('close', code => code === 0 ? resolve() : reject(new Error(stderr.trim() || 'pbcopy failed')))
     child.stdin.end(text)
   })
+}
+
+async function simctlAvailable(signal) {
+  if (process.platform !== 'darwin' || !executable(XCRUN)) return false
+  try {
+    await command(XCRUN, ['simctl', 'help'], { signal, timeout: 2500 })
+    return true
+  } catch {
+    signal?.throwIfAborted()
+    return false
+  }
+}
+
+async function simulatorMediaReadable(serial, signal) {
+  try {
+    const { stdout } = await command(XCRUN, ['simctl', 'getenv', serial, 'HOME'], { signal, timeout: 3000 })
+    const data = stdout.trim()
+    if (!isAbsolute(data) || basename(data) !== 'data' || basename(dirname(data)).toLowerCase() !== serial.toLowerCase()) {
+      return false
+    }
+    const media = join(data, 'Media')
+    const info = await stat(media)
+    if (!info.isDirectory()) return false
+    accessSync(media, constants.R_OK | constants.X_OK)
+    return true
+  } catch {
+    signal?.throwIfAborted()
+    return false
+  }
+}
+
+async function axeVersion(axe, signal) {
+  if (!axe) return undefined
+  try {
+    const { stdout, stderr } = await command(axe, ['--version'], { signal, timeout: 3000 })
+    return parseAxeVersion(stdout || stderr)
+  } catch {
+    signal?.throwIfAborted()
+    return undefined
+  }
+}
+
+export async function simulatorCapabilities(config = {}, { target: requestedTarget, signal } = {}) {
+  if (process.platform !== 'darwin') return undefined
+  const paths = managedPaths(config)
+  const axe = axePath(config)
+  const [hasSimctl, targets, version] = await Promise.all([
+    simctlAvailable(signal),
+    simulatorDevices(),
+    axeVersion(axe, signal),
+  ])
+
+  const axeStatus = axe ? (axe === paths.axe ? 'managed' : 'existing') : 'optional'
+  const selected = (requestedTarget && targets.find(entry => entry.serial === requestedTarget)) || targets[0]
+
+  if (!hasSimctl) {
+    return {
+      simctl: 'missing',
+      axe: axeStatus,
+      axeVersion: version,
+      device: 'pending',
+      target: undefined,
+      targets: [],
+      capabilities: {
+        snapshot: 'pending',
+        input: axe ? 'pending' : 'optional',
+        layout: axe ? 'pending' : 'optional',
+        files: 'pending',
+      },
+      details: {},
+    }
+  }
+
+  if (!selected) {
+    return {
+      simctl: 'existing',
+      axe: axeStatus,
+      axeVersion: version,
+      device: 'pending',
+      target: undefined,
+      targets,
+      capabilities: {
+        snapshot: 'pending',
+        input: axe ? 'pending' : 'optional',
+        layout: axe ? 'pending' : 'optional',
+        files: 'pending',
+      },
+      details: {},
+    }
+  }
+
+  const [mediaOk, display, layoutOk] = await Promise.all([
+    simulatorMediaReadable(selected.serial, signal),
+    axe ? command(axe, ['--output', 'json', 'displays', '--udid', selected.serial], { signal, timeout: 4500 })
+      .then(({ stdout }) => parseAxeDisplays(stdout))
+      .catch(() => undefined) : undefined,
+    axe ? command(axe, ['describe-ui', '--minimal-keys', '--udid', selected.serial],
+      { signal, timeout: 8000, maxBuffer: 8 * 1024 * 1024 })
+      .then(({ stdout }) => {
+        const parsed = JSON.parse(stdout)
+        return Array.isArray(parsed) ? parsed.length > 0 : !!(parsed && typeof parsed === 'object')
+      })
+      .catch(() => false) : false,
+  ])
+
+  return {
+    simctl: 'existing',
+    axe: axeStatus,
+    axeVersion: version,
+    device: 'existing',
+    target: {
+      serial: selected.serial,
+      name: selected.name,
+      version: selected.version,
+    },
+    targets: targets.map(({ serial, name, version: osVersion }) => ({ serial, name, version: osVersion })),
+    capabilities: {
+      snapshot: 'existing',
+      input: axe ? (display ? 'existing' : 'unavailable') : 'optional',
+      layout: axe ? (layoutOk ? 'existing' : 'unavailable') : 'optional',
+      files: mediaOk ? 'existing' : 'unavailable',
+    },
+    details: {
+      points: display ? { width: display.width, height: display.height, scale: display.scale } : undefined,
+    },
+  }
 }
 
 export function startSimulator(device, config = {}) {

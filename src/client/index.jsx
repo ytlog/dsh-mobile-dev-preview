@@ -273,7 +273,10 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   async function checkEnvironment(signal, showWhenNeeded = false, options = {}) {
     setSetupChecking(true)
     try {
-      const query = options?.harmonyTarget ? '?harmonyTarget=' + encodeURIComponent(options.harmonyTarget) : ''
+      const params = new URLSearchParams()
+      if (options?.harmonyTarget) params.set('harmonyTarget', options.harmonyTarget)
+      if (options?.simulatorTarget) params.set('simulatorTarget', options.simulatorTarget)
+      const query = params.size ? '?' + params.toString() : ''
       const report = await json('/setup' + query, { signal }, tRef.current)
       if (signal?.aborted) return
       setEnvironment(report)
@@ -949,7 +952,9 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       running={setupRunning} notice={setupNotice && t(setupNotice)} t={t}
       androidReady={inventory.devices.some(device => device.platform === 'android' && device.state === 'device')}
       phones={inventory.devices.filter(device => device.platform === 'ios' && device.usb)} selectedId={selected?.id}
-      initialTab={selected?.platform === 'ios' ? 'ios' : selected?.platform === 'harmony' ? 'harmony' : 'android'}
+      initialTab={selected?.platform === 'ios'
+        ? (selected.simulator ? 'simulator' : 'ios')
+        : selected?.platform === 'harmony' ? 'harmony' : 'android'}
       onCheck={(options) => { setSetupError(''); setSetupNotice(''); void checkEnvironment(undefined, false, options); void refresh() }}
       onAction={runEnvironmentAction} onClose={() => setSetupOpen(false)} />}
     {filesOpen && tab.visible && <DeviceFiles key={'files:' + connected.id} session={connected} load={(path, data, options) => post(path, data, options, tRef.current)} request={request} t={t}

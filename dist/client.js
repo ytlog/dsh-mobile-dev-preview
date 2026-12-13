@@ -429,6 +429,19 @@ var zh = {
   "setup.goIos": "go-ios\uFF08\u65E7\u7248 iPhone \u622A\u56FE\uFF09",
   "setup.ffmpeg": "FFmpeg\uFF08H.264 \u517C\u5BB9\uFF09",
   "setup.axe": "AXe\uFF08iOS \u6A21\u62DF\u5668\u89E6\u63A7\u4E0E\u63A7\u4EF6\u6811\uFF09",
+  "setup.simulatorTab": "iOS \u6A21\u62DF\u5668",
+  "setup.simulatorSimctl": "Xcode / simctl",
+  "setup.simulatorDevice": "\u6A21\u62DF\u5668\u8FDE\u63A5",
+  "setup.simulatorAxe": "AXe \u4EA4\u4E92\u5DE5\u5177",
+  "setup.simulatorSnapshot": "\u753B\u9762\u622A\u5C4F\uFF08simctl io screenshot\uFF09",
+  "setup.simulatorInput": "\u89E6\u63A7\u4E0E\u6309\u952E\uFF08axe tap / swipe / button\uFF09",
+  "setup.simulatorLayout": "\u63A7\u4EF6\u6811\u5438\u9644\uFF08axe describe-ui\uFF09",
+  "setup.simulatorFiles": "\u6A21\u62DF\u5668\u5A92\u4F53\u6587\u4EF6\uFF08simctl Media\uFF09",
+  "setup.chooseSimulator": "\u9009\u62E9 iOS \u6A21\u62DF\u5668",
+  "setup.simulatorMissingSimctl": "\u8BF7\u5148\u5728 Mac \u4E0A\u5B89\u88C5 Xcode \u53CA\u547D\u4EE4\u884C\u5DE5\u5177\uFF08xcode-select\uFF09\u3002",
+  "setup.simulatorBootHint": "\u8BF7\u5728 Xcode \u6216 Simulator \u4E2D\u542F\u52A8\u4E00\u53F0 iOS \u6A21\u62DF\u5668\uFF0C\u7136\u540E\u70B9\u51FB\u300C\u91CD\u65B0\u68C0\u67E5\u300D\u3002",
+  "setup.simulatorInstallAxeHint": "\u5DF2\u68C0\u6D4B\u5230 {device}\uFF08\u53EF\u622A\u56FE\u9884\u89C8\uFF09\u3002\u70B9\u51FB\u300C\u5B89\u88C5 AXe\u300D\u53EF\u5F00\u542F\u89E6\u63A7\u3001\u6309\u952E\u3001\u6587\u672C\u8F93\u5165\u4E0E\u63A7\u4EF6\u81EA\u52A8\u5438\u9644\u3002",
+  "setup.simulatorDetected": "\u5DF2\u68C0\u6D4B\u6A21\u62DF\u5668\uFF1A{device}",
   "setup.harmonyTab": "\u9E3F\u8499",
   "setup.harmonyHdc": "HarmonyOS HDC",
   "setup.harmonyDevice": "\u8BBE\u5907\u8FDE\u63A5",
@@ -631,6 +644,19 @@ var en = {
   "setup.goIos": "go-ios (older iPhone screenshots)",
   "setup.ffmpeg": "FFmpeg (H.264 fallback)",
   "setup.axe": "AXe (iOS Simulator control & layout)",
+  "setup.simulatorTab": "iOS Simulator",
+  "setup.simulatorSimctl": "Xcode / simctl",
+  "setup.simulatorDevice": "Simulator connection",
+  "setup.simulatorAxe": "AXe interaction CLI",
+  "setup.simulatorSnapshot": "Screen capture (simctl io screenshot)",
+  "setup.simulatorInput": "Touch & buttons (axe tap / swipe / button)",
+  "setup.simulatorLayout": "UI layout tree (axe describe-ui)",
+  "setup.simulatorFiles": "Simulator Media (simctl Media)",
+  "setup.chooseSimulator": "Select iOS Simulator",
+  "setup.simulatorMissingSimctl": "Install Xcode and its command-line tools (xcode-select) on this Mac.",
+  "setup.simulatorBootHint": "Boot an iOS Simulator in Xcode or Simulator, then click Recheck.",
+  "setup.simulatorInstallAxeHint": "Detected {device} (screenshot preview ready). Click Install AXe to enable touch, keys, text input, and UI control snapping.",
+  "setup.simulatorDetected": "Detected simulator: {device}",
   "setup.harmonyTab": "HarmonyOS",
   "setup.harmonyHdc": "HarmonyOS HDC",
   "setup.harmonyDevice": "Device connection",
@@ -1587,6 +1613,13 @@ function harmonyDeviceSummary(harmony, t) {
   }
   return parts.join(" \xB7 ");
 }
+function simulatorDeviceLabel(target, details, t) {
+  if (!target) return "";
+  const name2 = displayDeviceName({ ...target, simulator: true }, t);
+  const points = details?.points;
+  const resolution = points ? `${points.width}\xD7${points.height} pt${points.scale ? " @" + points.scale + "x" : ""}` : "";
+  return [name2, target.version ? "iOS " + target.version : "", resolution].filter(Boolean).join(" \xB7 ");
+}
 function SetupPanel({
   report,
   checking,
@@ -1605,13 +1638,18 @@ function SetupPanel({
   const [kind, setKind] = (0, import_react6.useState)(initialTab);
   const [phoneChoice, setPhoneChoice] = (0, import_react6.useState)("");
   const [harmonyChoice, setHarmonyChoice] = (0, import_react6.useState)("");
+  const [simulatorChoice, setSimulatorChoice] = (0, import_react6.useState)("");
   const android = kind === "android";
   const ios = kind === "ios";
+  const simulator = kind === "simulator";
   const harmony = kind === "harmony";
   const windows = report?.platform === "win32";
   const job = running || report?.installing;
   const busy = checking || !!job;
   const phone = phones.find((entry) => entry.id === phoneChoice) || phones.find((entry) => entry.id === selectedId) || (phones.length === 1 ? phones[0] : void 0);
+  const simulatorReport = report?.simulator;
+  const simulatorTargets = simulatorReport?.targets || [];
+  const selectedSimulator = simulatorTargets.find((entry) => entry.serial === simulatorChoice)?.serial || simulatorReport?.target?.serial || "";
   const harmonyReport = report?.harmony;
   const harmonyTargets = harmonyReport?.targets || [];
   const selectedHarmony = harmonyTargets.find((entry) => entry.serial === harmonyChoice)?.serial || harmonyReport?.target?.serial || "";
@@ -1619,8 +1657,11 @@ function SetupPanel({
     if (available) return /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", disabled: busy, onClick: () => onAction(action) }, t(action === "goIos" ? "setup.installGoIos" : action === "axe" ? "setup.installAxe" : "setup.installFfmpeg"));
     if (status === "optional" || status === "outdated") return /* @__PURE__ */ import_react6.default.createElement(Guide, { name: action }, t("setup.download"));
   }
-  function recheck(target = selectedHarmony) {
-    onCheck(target ? { harmonyTarget: target } : void 0);
+  function recheck({ harmonyTarget = selectedHarmony, simulatorTarget = selectedSimulator } = {}) {
+    const options = {};
+    if (harmonyTarget) options.harmonyTarget = harmonyTarget;
+    if (simulatorTarget) options.simulatorTarget = simulatorTarget;
+    onCheck(Object.keys(options).length ? options : void 0);
   }
   return /* @__PURE__ */ import_react6.default.createElement("section", { className: "mdp-setup", "aria-label": t("setup.title") }, /* @__PURE__ */ import_react6.default.createElement("div", { className: "mdp-setup-header" }, /* @__PURE__ */ import_react6.default.createElement("h3", null, t("setup.title")), /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", variant: "ghost", disabled: busy, onClick: () => recheck() }, t("setup.recheck")), /* @__PURE__ */ import_react6.default.createElement(
     import_dsh_client_ui_primitives4.Button,
@@ -1631,7 +1672,7 @@ function SetupPanel({
       icon: /* @__PURE__ */ import_react6.default.createElement(CloseIcon, { size: 14 }),
       onClick: onClose
     }
-  )), /* @__PURE__ */ import_react6.default.createElement("div", { className: "mdp-setup-tabs", role: "group", "aria-label": t("setup.platformAria") }, /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", "aria-pressed": android, onClick: () => setKind("android") }, "Android"), /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", "aria-pressed": ios, onClick: () => setKind("ios") }, "iPhone"), /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", "aria-pressed": harmony, onClick: () => setKind("harmony") }, t("setup.harmonyTab"))), job && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-setup-progress", role: "status" }, /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.StateDot, { state: "ongoing", size: 12 }), t(actionProgress[job] || "setup.checking")), error && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-setup-error", role: "alert" }, localizeMessage(error, t)), notice && ios && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-setup-progress", role: "status" }, /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.StateDot, { state: "done", size: 8 }), notice), !report ? !error && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-status", role: "status" }, t("setup.checking")) : android ? /* @__PURE__ */ import_react6.default.createElement(import_react6.default.Fragment, null, /* @__PURE__ */ import_react6.default.createElement("ul", { className: "mdp-setup-checks" }, /* @__PURE__ */ import_react6.default.createElement(
+  )), /* @__PURE__ */ import_react6.default.createElement("div", { className: "mdp-setup-tabs", role: "group", "aria-label": t("setup.platformAria") }, /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", "aria-pressed": android, onClick: () => setKind("android") }, "Android"), /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", "aria-pressed": ios, onClick: () => setKind("ios") }, "iPhone"), (!report || simulatorReport) && /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", "aria-pressed": simulator, onClick: () => setKind("simulator") }, t("setup.simulatorTab")), /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", "aria-pressed": harmony, onClick: () => setKind("harmony") }, t("setup.harmonyTab"))), job && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-setup-progress", role: "status" }, /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.StateDot, { state: "ongoing", size: 12 }), t(actionProgress[job] || "setup.checking")), error && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-setup-error", role: "alert" }, localizeMessage(error, t)), notice && ios && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-setup-progress", role: "status" }, /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.StateDot, { state: "done", size: 8 }), notice), !report ? !error && /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-status", role: "status" }, t("setup.checking")) : android ? /* @__PURE__ */ import_react6.default.createElement(import_react6.default.Fragment, null, /* @__PURE__ */ import_react6.default.createElement("ul", { className: "mdp-setup-checks" }, /* @__PURE__ */ import_react6.default.createElement(
     Requirement,
     {
       name: "Android SDK Platform-Tools",
@@ -1681,15 +1722,28 @@ function SetupPanel({
       t,
       action: installOption("ffmpeg", report.ios.canInstallFfmpeg, report.ios.ffmpeg)
     }
-  ), report.ios.axe && /* @__PURE__ */ import_react6.default.createElement(
+  ))) : simulator && simulatorReport ? /* @__PURE__ */ import_react6.default.createElement(import_react6.default.Fragment, null, (simulatorTargets.length > 1 || simulatorReport.canInstallAxe) && /* @__PURE__ */ import_react6.default.createElement("div", { className: "mdp-setup-actions" }, simulatorTargets.length > 1 && /* @__PURE__ */ import_react6.default.createElement(
+    "select",
+    {
+      "aria-label": t("setup.chooseSimulator"),
+      value: selectedSimulator,
+      disabled: busy,
+      onChange: (event) => {
+        const next = event.target.value;
+        setSimulatorChoice(next);
+        recheck({ simulatorTarget: next });
+      }
+    },
+    simulatorTargets.map((entry) => /* @__PURE__ */ import_react6.default.createElement("option", { value: entry.serial, key: entry.serial }, displayDeviceName({ ...entry, simulator: true }, t), entry.version ? " \xB7 iOS " + entry.version : ""))
+  ), simulatorReport.canInstallAxe && /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", variant: "primary", disabled: busy, onClick: () => onAction("axe") }, t("setup.installAxe"))), /* @__PURE__ */ import_react6.default.createElement("ul", { className: "mdp-setup-checks" }, /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorSimctl"), status: simulatorReport.simctl, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorDevice"), status: simulatorReport.device, t }), /* @__PURE__ */ import_react6.default.createElement(
     Requirement,
     {
-      name: t("setup.axe"),
-      status: report.ios.axe,
+      name: simulatorReport.axeVersion ? `${t("setup.simulatorAxe")} (${simulatorReport.axeVersion})` : t("setup.simulatorAxe"),
+      status: simulatorReport.axe,
       t,
-      action: installOption("axe", report.ios.canInstallAxe, report.ios.axe)
+      action: !simulatorReport.canInstallAxe && simulatorReport.axe === "optional" ? /* @__PURE__ */ import_react6.default.createElement(Guide, { name: "axe" }, t("setup.download")) : null
     }
-  ))) : harmonyReport ? /* @__PURE__ */ import_react6.default.createElement(import_react6.default.Fragment, null, harmonyTargets.length > 1 && /* @__PURE__ */ import_react6.default.createElement("div", { className: "mdp-setup-actions" }, /* @__PURE__ */ import_react6.default.createElement(
+  ), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorSnapshot"), status: simulatorReport.capabilities.snapshot, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorInput"), status: simulatorReport.capabilities.input, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorLayout"), status: simulatorReport.capabilities.layout, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorFiles"), status: simulatorReport.capabilities.files, t })), /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-status" }, simulatorReport.simctl === "missing" ? t("setup.simulatorMissingSimctl") : simulatorReport.device === "pending" ? t("setup.simulatorBootHint") : simulatorReport.axe === "optional" ? t("setup.simulatorInstallAxeHint", { device: simulatorDeviceLabel(simulatorReport.target, simulatorReport.details, t) }) : t("setup.simulatorDetected", { device: simulatorDeviceLabel(simulatorReport.target, simulatorReport.details, t) }))) : harmony && harmonyReport ? /* @__PURE__ */ import_react6.default.createElement(import_react6.default.Fragment, null, harmonyTargets.length > 1 && /* @__PURE__ */ import_react6.default.createElement("div", { className: "mdp-setup-actions" }, /* @__PURE__ */ import_react6.default.createElement(
     "select",
     {
       "aria-label": t("setup.chooseHarmony"),
@@ -1698,7 +1752,7 @@ function SetupPanel({
       onChange: (event) => {
         const next = event.target.value;
         setHarmonyChoice(next);
-        recheck(next);
+        recheck({ harmonyTarget: next });
       }
     },
     harmonyTargets.map((entry) => /* @__PURE__ */ import_react6.default.createElement("option", { value: entry.serial, key: entry.serial }, entry.serial, entry.transport ? " \xB7 " + entry.transport.toUpperCase() : ""))
@@ -2873,7 +2927,10 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   async function checkEnvironment(signal, showWhenNeeded = false, options = {}) {
     setSetupChecking(true);
     try {
-      const query = options?.harmonyTarget ? "?harmonyTarget=" + encodeURIComponent(options.harmonyTarget) : "";
+      const params = new URLSearchParams();
+      if (options?.harmonyTarget) params.set("harmonyTarget", options.harmonyTarget);
+      if (options?.simulatorTarget) params.set("simulatorTarget", options.simulatorTarget);
+      const query = params.size ? "?" + params.toString() : "";
       const report = await json("/setup" + query, { signal }, tRef.current);
       if (signal?.aborted) return;
       setEnvironment(report);
@@ -3582,7 +3639,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       androidReady: inventory.devices.some((device) => device.platform === "android" && device.state === "device"),
       phones: inventory.devices.filter((device) => device.platform === "ios" && device.usb),
       selectedId: selected?.id,
-      initialTab: selected?.platform === "ios" ? "ios" : selected?.platform === "harmony" ? "harmony" : "android",
+      initialTab: selected?.platform === "ios" ? selected.simulator ? "simulator" : "ios" : selected?.platform === "harmony" ? "harmony" : "android",
       onCheck: (options) => {
         setSetupError("");
         setSetupNotice("");

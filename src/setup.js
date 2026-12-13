@@ -10,6 +10,7 @@ import { harmonyCapabilities } from './harmony.js'
 import { iphoneDevices } from './ios.js'
 import { adbPath, axePath, command, executable, ffmpegPath, goIosPath, iosTool } from './process.js'
 import { setupAssets } from './setup-assets.js'
+import { simulatorCapabilities } from './simulator.js'
 import { managedIOSPython, managedPaths, PLATFORM_TOOLS_VERSION, PMD3_VERSION,
   SCRCPY_SHA256, SCRCPY_VERSION, venvPython } from './tool-paths.js'
 
@@ -364,13 +365,15 @@ export function createSetup(config) {
     const goIos = goIosPath(config)
     const ffmpeg = ffmpegPath(config)
     const axe = axePath(config)
-    const [version, h264, python, harmony] = await Promise.all([
+    const [version, h264, python, harmony, simulator] = await Promise.all([
       iosVersion(tool),
       hasLibx264(ffmpeg),
       uv || (ASSETS.uv && unpack) ? undefined : findPython(config),
       harmonyCapabilities(config, { target: options.harmonyTarget }),
+      simulatorCapabilities(config, { target: options.simulatorTarget }),
     ])
     const iosReady = recentEnough(version)
+    const canInstallAxe = process.platform === 'darwin' && !axe && !!(ASSETS.axe && tarTool())
     return {
       platform: process.platform,
       installing: job?.kind,
@@ -389,8 +392,9 @@ export function createSetup(config) {
         axe: process.platform === 'darwin' ? (axe ? (axe === paths.axe ? 'managed' : 'existing') : 'optional') : undefined,
         canInstallGoIos: !goIos && !!(ASSETS.goIos && unpack),
         canInstallFfmpeg: !h264 && !executable(config.ffmpegPath) && !!(ASSETS.ffmpeg && unpack),
-        canInstallAxe: process.platform === 'darwin' && !axe && !!(ASSETS.axe && tarTool()),
+        canInstallAxe,
       },
+      simulator: simulator ? { ...simulator, canInstallAxe } : undefined,
       harmony,
     }
   }

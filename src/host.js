@@ -219,7 +219,8 @@ export function createMobileHost(config = {}) {
       if (resource === 'setup' && parts.length === 1) {
         if (method === 'GET') {
           const harmonyTarget = url.searchParams.get('harmonyTarget') || undefined
-          return json(response, 200, await setup.report({ harmonyTarget }))
+          const simulatorTarget = url.searchParams.get('simulatorTarget') || undefined
+          return json(response, 200, await setup.report({ harmonyTarget, simulatorTarget }))
         }
         if (method === 'POST') {
           const options = await body(request)

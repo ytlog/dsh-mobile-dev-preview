@@ -19,7 +19,7 @@ import { harmonyInputCommand, parseHarmonyProbe, parseHdcHelp, parseHdcTargets, 
 import { createMobileHost, validateInput } from '../src/host.js'
 import { ByteReader, coreDevicePackets, hevcConfigurationAnnexB, hevcSampleAnnexB } from '../src/packets.js'
 import { startWda, wdaTargets } from '../src/wda.js'
-import { bootedIosSimulators, parseAxeDisplays, simulatorInputArgs, startSimulator } from '../src/simulator.js'
+import { bootedIosSimulators, parseAxeDisplays, parseAxeVersion, simulatorInputArgs, startSimulator } from '../src/simulator.js'
 
 test('video packets survive fragmented lengths and payloads', async () => {
   const stream = (async function* () {
@@ -679,6 +679,8 @@ if (args.join(' ') === 'list targets -v') {
   })
 
 test('iOS simulator AXe helpers format touch, swipe, keys and parse accessibility layout', () => {
+  assert.equal(parseAxeVersion('v2.2.0\n'), '2.2.0')
+  assert.equal(parseAxeVersion(''), undefined)
   const screen = parseAxeDisplays(JSON.stringify({
     data: { result: { activeScreen: { width: 402, height: 874, scale: 3 } } },
   }))
@@ -765,6 +767,18 @@ if (args.includes('displays')) {
       assert.ok(logged.some(args => args[0] === 'tap' && args.includes('201') && args.includes('437')))
       assert.ok(logged.some(args => args[0] === 'button' && args[1] === 'home'))
       assert.ok(logged.some(args => args[0] === 'type' && args[1] === 'hello'))
+
+      const host = createMobileHost({ axePath: binary, toolsDir: directory })
+      try {
+        const report = await setupGetRequest(host)
+        assert.equal(report.code, 200)
+        assert.equal(report.message.simulator.axe, 'existing')
+        assert.equal(report.message.simulator.canInstallAxe, false)
+        assert.ok(['existing', 'missing'].includes(report.message.simulator.simctl))
+        assert.ok(['existing', 'pending'].includes(report.message.simulator.device))
+      } finally {
+        await host.close()
+      }
     } finally {
       await rm(directory, { recursive: true, force: true })
     }
