@@ -8,8 +8,8 @@ import { DeviceFiles } from './device-files.jsx'
 import { createDraftAnnotations } from './draft-annotations.js'
 import { drawAnnotationOverlay, drawLayoutGrid, drawMarkers, pointOnFrame, unrotate } from './geometry.js'
 import {
-  ChevronDownIcon, ChevronLeftIcon, CopyIcon, DownloadIcon, EditIcon, EllipsisIcon,
-  LayersIcon, RefreshIcon, SettingsIcon, TrashIcon, WarningIcon,
+  BackIcon, ChevronDownIcon, ChevronLeftIcon, CopyIcon, DownloadIcon, EditIcon, EllipsisIcon,
+  HomeIcon, LayersIcon, MenuIcon, RecentAppsIcon, RefreshIcon, SettingsIcon, TrashIcon, WarningIcon,
 } from './icons.jsx'
 import { hidUsage, inputQueue } from './input.js'
 import { androidLayout, hitLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
@@ -69,21 +69,33 @@ function ToolButton({ label, icon, ...props }) {
   </Tooltip>
 }
 
+const NAV_ICONS = {
+  Back: <BackIcon size={14} />,
+  Home: <HomeIcon size={14} />,
+  Menu: <MenuIcon size={14} />,
+  RecentApps: <RecentAppsIcon size={14} />,
+}
+
 function DeviceButtons({ buttons, onPress, t = defaultT }) {
   const [open, setOpen] = useState(false)
-  const navigation = buttons.filter(key => ['Back', 'Home', 'Menu', 'RecentApps'].includes(key))
+  const navigation = buttons.filter(key => Object.hasOwn(NAV_ICONS, key))
   const hardware = buttons.filter(key => !navigation.includes(key))
-  const modifiers = /^Mac/.test(navigator.platform) ? ['⌥', '⇧'] : ['Alt', 'Shift']
+  const isMac = /^Mac/.test(navigator.platform)
+  const modifiers = isMac ? ['⌥', '⇧'] : ['Alt', 'Shift']
+  const shortcutPrefix = isMac ? '⌥⇧' : 'Alt+Shift+'
   return <div className="mdp-device-buttons" role="group" aria-label={t('buttons.group')}>
     {navigation.map(key => {
       const { hint } = deviceCommand(key)
-      return <Button size="sm" key={key} title={'Alt/Option + Shift + ' + hint}
-        aria-keyshortcuts={'Alt+Shift+' + hint} onClick={() => onPress(key)}>{t('key.' + key)}</Button>
+      const label = t('key.' + key)
+      return <ToolButton key={key} label={`${label} (${shortcutPrefix}${hint})`}
+        aria-label={label} aria-keyshortcuts={'Alt+Shift+' + hint}
+        icon={NAV_ICONS[key]} onClick={() => onPress(key)} />
     })}
     {!!hardware.length && <Menu open={open} onClose={() => setOpen(false)}
       onSelect={key => { setOpen(false); onPress(key) }} portal autoFocus
-      anchor={<Button size="sm" aria-haspopup="menu" aria-expanded={open}
-        icon={<EllipsisIcon size={15} />} onClick={() => setOpen(!open)}>{t('buttons.hardware')}</Button>}
+      anchor={<Button size="sm" className="mdp-icon-button" aria-label={t('buttons.hardware')}
+        title={t('buttons.hardware')} aria-haspopup="menu" aria-expanded={open}
+        icon={<EllipsisIcon size={14} />} onClick={() => setOpen(!open)} />}
       items={hardware.map(key => {
         const { code, hint } = deviceCommand(key)
         return { id: key, label: t('key.' + key), shortcut: { keys: [...modifiers, hint],
@@ -902,6 +914,11 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
         icon={marking ? <ChevronLeftIcon size={14} /> : <EditIcon size={14} />}
         aria-label={t(marking ? 'mode.backToPreview' : 'mode.annotateAria')}
         onClick={marking ? showLive : freeze}>{t(marking ? 'mode.backToPreview' : 'mode.annotate')}</Button>
+      {canControl && !!connected.buttons?.length &&
+        <DeviceButtons key={'buttons:' + connected.id} buttons={connected.buttons} t={t} onPress={key => {
+          operation.current?.queue?.push({ kind: 'key', key })
+          canvas.current?.focus({ preventScroll: true })
+        }} />}
       <div className="mdp-context-actions">
         {marking && (layoutLoading || !!layout.length) && <Button size="sm" className="mdp-grid-toggle"
           icon={layoutLoading ? <StateDot state="ongoing" size={15} /> : <LayersIcon size={15} />}
@@ -915,11 +932,6 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
           recording={recording} onAction={capture} onStop={finishRecording} />}
       </div>
     </div>}
-    {canControl && !!connected.buttons?.length &&
-      <DeviceButtons key={'buttons:' + connected.id} buttons={connected.buttons} t={t} onPress={key => {
-        operation.current?.queue?.push({ kind: 'key', key })
-        canvas.current?.focus({ preventScroll: true })
-      }} />}
     {!!(error || inventory.errors.length) && <div className="mdp-feedback" role="alert">
       <WarningIcon size={15} />
       <span>{[error, ...inventory.errors].filter(Boolean).map(message => localizeMessage(message, t)).join('\n')}</span>

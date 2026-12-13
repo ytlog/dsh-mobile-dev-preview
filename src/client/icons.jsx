@@ -8,6 +8,10 @@ function Icon({ size = 16, className, children }) {
   </svg>
 }
 
+export function BackIcon(props) {
+  return <Icon {...props}><path d="M19 12H5m6-6-6 6 6 6" /></Icon>
+}
+
 export function ChevronDownIcon(props) {
   return <Icon {...props}><path d="m6 9 6 6 6-6" /></Icon>
 }
@@ -59,8 +63,22 @@ export function FolderOpenIcon(props) {
   </Icon>
 }
 
+export function HomeIcon(props) {
+  return <Icon {...props}>
+    <path d="M3 10.5 12 3l9 7.5M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
+  </Icon>
+}
+
 export function LayersIcon(props) {
   return <Icon {...props}><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" /></Icon>
+}
+
+export function MenuIcon(props) {
+  return <Icon {...props}><path d="M4 7h16M4 12h16M4 17h16" /></Icon>
+}
+
+export function RecentAppsIcon(props) {
+  return <Icon {...props}><rect x="5" y="5" width="14" height="14" rx="2.5" /></Icon>
 }
 
 export function RefreshIcon(props) {

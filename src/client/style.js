@@ -9,7 +9,7 @@ export const style = `
   --mdp-accent: var(--dsw-alias-state-business-primary);
   --mdp-tint: color-mix(in srgb, var(--mdp-accent) 10%, var(--mdp-base));
   --mdp-stage: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 74%, var(--mdp-base));
-  --mdp-inset: 12px;
+  --mdp-inset: 10px;
 
   display: flex;
   flex-direction: column;
@@ -73,7 +73,7 @@ export const style = `
 }
 
 .mdp-toolbar {
-  padding: 7px var(--mdp-inset);
+  padding: 6px var(--mdp-inset) 5px;
 }
 
 .mdp-toolbar .mdp-disconnect { color: var(--dsw-alias-label-secondary); }
@@ -87,11 +87,11 @@ export const style = `
 .mdp-panel .mdp-device-trigger {
   --dsh-button-outline-color: var(--dsw-alias-border-l4);
   width: 100%;
-  height: 34px;
+  height: 30px;
   min-width: 0;
   justify-content: start;
   gap: 6px;
-  padding-inline: 12px;
+  padding-inline: 10px;
   background: var(--dsw-alias-bg-layer-3);
   font: var(--dsw-font-xs-13);
   text-align: start;
@@ -156,8 +156,8 @@ export const style = `
 
 button.mdp-icon-button {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   color: var(--dsw-alias-label-secondary);
   -webkit-app-region: no-drag;
@@ -173,7 +173,8 @@ button.mdp-composer-button {
 .mdp-actionbar {
   flex-wrap: wrap;
   justify-content: space-between;
-  padding: 0 var(--mdp-inset) 9px;
+  gap: 4px 6px;
+  padding: 0 var(--mdp-inset) 6px;
 }
 
 .mdp-context-actions, .mdp-connect-actions, .mdp-footer-actions {
@@ -184,15 +185,19 @@ button.mdp-composer-button {
 }
 
 .mdp-device-buttons {
-  display: flex;
+  display: inline-flex;
   flex: none;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0 var(--mdp-inset) 8px;
-  padding: 4px;
+  align-items: center;
+  gap: 1px;
+  padding: 1px 2px;
   border: var(--dsh-hairline-width, .5px) solid var(--mdp-line);
   border-radius: var(--dsw-radius-md);
   background: var(--mdp-stage);
+}
+
+.mdp-device-buttons .mdp-icon-button {
+  width: 24px;
+  height: 24px;
 }
 
 .mdp-panel .mdp-recording {
@@ -302,7 +307,7 @@ button.mdp-composer-button {
   gap: 10px;
   min-width: 0;
   min-height: 0;
-  padding: 0 var(--mdp-inset) var(--mdp-inset);
+  padding: 0 var(--mdp-inset) 8px;
   overflow: auto;
 }
 
@@ -337,7 +342,7 @@ button.mdp-composer-button {
   min-width: 0;
   min-height: 0;
   place-items: center;
-  padding: clamp(10px, 3cqw, 22px);
+  padding: clamp(6px, 2cqw, 12px);
   background: radial-gradient(ellipse at 50% 12%, color-mix(in srgb, var(--mdp-layer) 65%, transparent), transparent 75%);
   container-type: size;
 }
@@ -573,7 +578,7 @@ button.mdp-composer-button {
 .mdp-note-popup-error { color: var(--dsw-alias-state-error-primary); overflow-wrap: anywhere; }
 
 .mdp-textbar {
-  margin: 0 var(--mdp-inset) var(--mdp-inset);
+  margin: 0 var(--mdp-inset) 8px;
 }
 
 .mdp-text { flex: 1 1 auto; min-width: 0; min-height: 28px; }

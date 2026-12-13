@@ -100,6 +100,9 @@ function Icon({ size = 16, className, children }) {
     children
   );
 }
+function BackIcon(props) {
+  return /* @__PURE__ */ import_react.default.createElement(Icon, { ...props }, /* @__PURE__ */ import_react.default.createElement("path", { d: "M19 12H5m6-6-6 6 6 6" }));
+}
 function ChevronDownIcon(props) {
   return /* @__PURE__ */ import_react.default.createElement(Icon, { ...props }, /* @__PURE__ */ import_react.default.createElement("path", { d: "m6 9 6 6 6-6" }));
 }
@@ -127,8 +130,17 @@ function FileIcon(props) {
 function FolderOpenIcon(props) {
   return /* @__PURE__ */ import_react.default.createElement(Icon, { ...props }, /* @__PURE__ */ import_react.default.createElement("path", { d: "M3 18V6a2 2 0 0 1 2-2h4l2.5 3H18a2 2 0 0 1 2 2v1M3.2 17.8l2.4-6.4A2 2 0 0 1 7.5 10h12.4a1.5 1.5 0 0 1 1.4 2l-2 5.6a2 2 0 0 1-1.9 1.4h-13a1.3 1.3 0 0 1-1.2-1.2Z" }));
 }
+function HomeIcon(props) {
+  return /* @__PURE__ */ import_react.default.createElement(Icon, { ...props }, /* @__PURE__ */ import_react.default.createElement("path", { d: "M3 10.5 12 3l9 7.5M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" }));
+}
 function LayersIcon(props) {
   return /* @__PURE__ */ import_react.default.createElement(Icon, { ...props }, /* @__PURE__ */ import_react.default.createElement("path", { d: "m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" }));
+}
+function MenuIcon(props) {
+  return /* @__PURE__ */ import_react.default.createElement(Icon, { ...props }, /* @__PURE__ */ import_react.default.createElement("path", { d: "M4 7h16M4 12h16M4 17h16" }));
+}
+function RecentAppsIcon(props) {
+  return /* @__PURE__ */ import_react.default.createElement(Icon, { ...props }, /* @__PURE__ */ import_react.default.createElement("rect", { x: "5", y: "5", width: "14", height: "14", rx: "2.5" }));
 }
 function RefreshIcon(props) {
   return /* @__PURE__ */ import_react.default.createElement(Icon, { ...props }, /* @__PURE__ */ import_react.default.createElement("path", { d: "M20 4v5h-5m5 0A8 8 0 0 0 5.1 7.5M4 20v-5h5m-5 0a8 8 0 0 0 14.9 1.5" }));
@@ -1512,7 +1524,7 @@ var style = `
   --mdp-accent: var(--dsw-alias-state-business-primary);
   --mdp-tint: color-mix(in srgb, var(--mdp-accent) 10%, var(--mdp-base));
   --mdp-stage: color-mix(in srgb, var(--dsw-alias-bg-module-platform) 74%, var(--mdp-base));
-  --mdp-inset: 12px;
+  --mdp-inset: 10px;
 
   display: flex;
   flex-direction: column;
@@ -1576,7 +1588,7 @@ var style = `
 }
 
 .mdp-toolbar {
-  padding: 7px var(--mdp-inset);
+  padding: 6px var(--mdp-inset) 5px;
 }
 
 .mdp-toolbar .mdp-disconnect { color: var(--dsw-alias-label-secondary); }
@@ -1590,11 +1602,11 @@ var style = `
 .mdp-panel .mdp-device-trigger {
   --dsh-button-outline-color: var(--dsw-alias-border-l4);
   width: 100%;
-  height: 34px;
+  height: 30px;
   min-width: 0;
   justify-content: start;
   gap: 6px;
-  padding-inline: 12px;
+  padding-inline: 10px;
   background: var(--dsw-alias-bg-layer-3);
   font: var(--dsw-font-xs-13);
   text-align: start;
@@ -1659,8 +1671,8 @@ var style = `
 
 button.mdp-icon-button {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   padding: 0;
   color: var(--dsw-alias-label-secondary);
   -webkit-app-region: no-drag;
@@ -1676,7 +1688,8 @@ button.mdp-composer-button {
 .mdp-actionbar {
   flex-wrap: wrap;
   justify-content: space-between;
-  padding: 0 var(--mdp-inset) 9px;
+  gap: 4px 6px;
+  padding: 0 var(--mdp-inset) 6px;
 }
 
 .mdp-context-actions, .mdp-connect-actions, .mdp-footer-actions {
@@ -1687,15 +1700,19 @@ button.mdp-composer-button {
 }
 
 .mdp-device-buttons {
-  display: flex;
+  display: inline-flex;
   flex: none;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 0 var(--mdp-inset) 8px;
-  padding: 4px;
+  align-items: center;
+  gap: 1px;
+  padding: 1px 2px;
   border: var(--dsh-hairline-width, .5px) solid var(--mdp-line);
   border-radius: var(--dsw-radius-md);
   background: var(--mdp-stage);
+}
+
+.mdp-device-buttons .mdp-icon-button {
+  width: 24px;
+  height: 24px;
 }
 
 .mdp-panel .mdp-recording {
@@ -1805,7 +1822,7 @@ button.mdp-composer-button {
   gap: 10px;
   min-width: 0;
   min-height: 0;
-  padding: 0 var(--mdp-inset) var(--mdp-inset);
+  padding: 0 var(--mdp-inset) 8px;
   overflow: auto;
 }
 
@@ -1840,7 +1857,7 @@ button.mdp-composer-button {
   min-width: 0;
   min-height: 0;
   place-items: center;
-  padding: clamp(10px, 3cqw, 22px);
+  padding: clamp(6px, 2cqw, 12px);
   background: radial-gradient(ellipse at 50% 12%, color-mix(in srgb, var(--mdp-layer) 65%, transparent), transparent 75%);
   container-type: size;
 }
@@ -2076,7 +2093,7 @@ button.mdp-composer-button {
 .mdp-note-popup-error { color: var(--dsw-alias-state-error-primary); overflow-wrap: anywhere; }
 
 .mdp-textbar {
-  margin: 0 var(--mdp-inset) var(--mdp-inset);
+  margin: 0 var(--mdp-inset) 8px;
 }
 
 .mdp-text { flex: 1 1 auto; min-width: 0; min-height: 28px; }
@@ -2416,23 +2433,32 @@ function deviceStatus(device, connectedId, t = defaultT) {
 function ToolButton({ label, icon, ...props }) {
   return /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Tooltip, { label, side: "bottom", delayMs: 450, portal: true }, /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { size: "sm", className: "mdp-icon-button", "aria-label": label, icon, ...props }));
 }
+var NAV_ICONS = {
+  Back: /* @__PURE__ */ import_react7.default.createElement(BackIcon, { size: 14 }),
+  Home: /* @__PURE__ */ import_react7.default.createElement(HomeIcon, { size: 14 }),
+  Menu: /* @__PURE__ */ import_react7.default.createElement(MenuIcon, { size: 14 }),
+  RecentApps: /* @__PURE__ */ import_react7.default.createElement(RecentAppsIcon, { size: 14 })
+};
 function DeviceButtons({ buttons, onPress, t = defaultT }) {
   const [open, setOpen] = (0, import_react7.useState)(false);
-  const navigation = buttons.filter((key) => ["Back", "Home", "Menu", "RecentApps"].includes(key));
+  const navigation = buttons.filter((key) => Object.hasOwn(NAV_ICONS, key));
   const hardware = buttons.filter((key) => !navigation.includes(key));
-  const modifiers = /^Mac/.test(navigator.platform) ? ["\u2325", "\u21E7"] : ["Alt", "Shift"];
+  const isMac = /^Mac/.test(navigator.platform);
+  const modifiers = isMac ? ["\u2325", "\u21E7"] : ["Alt", "Shift"];
+  const shortcutPrefix = isMac ? "\u2325\u21E7" : "Alt+Shift+";
   return /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-device-buttons", role: "group", "aria-label": t("buttons.group") }, navigation.map((key) => {
     const { hint } = deviceCommand(key);
+    const label = t("key." + key);
     return /* @__PURE__ */ import_react7.default.createElement(
-      import_dsh_client_ui_primitives5.Button,
+      ToolButton,
       {
-        size: "sm",
         key,
-        title: "Alt/Option + Shift + " + hint,
+        label: `${label} (${shortcutPrefix}${hint})`,
+        "aria-label": label,
         "aria-keyshortcuts": "Alt+Shift+" + hint,
+        icon: NAV_ICONS[key],
         onClick: () => onPress(key)
-      },
-      t("key." + key)
+      }
     );
   }), !!hardware.length && /* @__PURE__ */ import_react7.default.createElement(
     import_dsh_client_ui_primitives5.Menu,
@@ -2449,12 +2475,14 @@ function DeviceButtons({ buttons, onPress, t = defaultT }) {
         import_dsh_client_ui_primitives5.Button,
         {
           size: "sm",
+          className: "mdp-icon-button",
+          "aria-label": t("buttons.hardware"),
+          title: t("buttons.hardware"),
           "aria-haspopup": "menu",
           "aria-expanded": open,
-          icon: /* @__PURE__ */ import_react7.default.createElement(EllipsisIcon, { size: 15 }),
+          icon: /* @__PURE__ */ import_react7.default.createElement(EllipsisIcon, { size: 14 }),
           onClick: () => setOpen(!open)
-        },
-        t("buttons.hardware")
+        }
       ),
       items: hardware.map((key) => {
         const { code, hint } = deviceCommand(key);
@@ -3301,7 +3329,10 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       onClick: marking ? showLive : freeze
     },
     t(marking ? "mode.backToPreview" : "mode.annotate")
-  ), /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-context-actions" }, marking && (layoutLoading || !!layout.length) && /* @__PURE__ */ import_react7.default.createElement(
+  ), canControl && !!connected.buttons?.length && /* @__PURE__ */ import_react7.default.createElement(DeviceButtons, { key: "buttons:" + connected.id, buttons: connected.buttons, t, onPress: (key) => {
+    operation.current?.queue?.push({ kind: "key", key });
+    canvas.current?.focus({ preventScroll: true });
+  } }), /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-context-actions" }, marking && (layoutLoading || !!layout.length) && /* @__PURE__ */ import_react7.default.createElement(
     import_dsh_client_ui_primitives5.Button,
     {
       size: "sm",
@@ -3328,10 +3359,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       onAction: capture,
       onStop: finishRecording
     }
-  ))), canControl && !!connected.buttons?.length && /* @__PURE__ */ import_react7.default.createElement(DeviceButtons, { key: "buttons:" + connected.id, buttons: connected.buttons, t, onPress: (key) => {
-    operation.current?.queue?.push({ kind: "key", key });
-    canvas.current?.focus({ preventScroll: true });
-  } }), !!(error || inventory.errors.length) && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-feedback", role: "alert" }, /* @__PURE__ */ import_react7.default.createElement(WarningIcon, { size: 15 }), /* @__PURE__ */ import_react7.default.createElement("span", null, [error, ...inventory.errors].filter(Boolean).map((message) => localizeMessage(message, t)).join("\n"))), setupOpen && /* @__PURE__ */ import_react7.default.createElement(
+  ))), !!(error || inventory.errors.length) && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-feedback", role: "alert" }, /* @__PURE__ */ import_react7.default.createElement(WarningIcon, { size: 15 }), /* @__PURE__ */ import_react7.default.createElement("span", null, [error, ...inventory.errors].filter(Boolean).map((message) => localizeMessage(message, t)).join("\n"))), setupOpen && /* @__PURE__ */ import_react7.default.createElement(
     SetupPanel,
     {
       report: environment,
