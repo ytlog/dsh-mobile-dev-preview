@@ -1,3 +1,4 @@
+import { iosInstallFailure } from '../src/setup.js'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -71,3 +72,21 @@ require('node:http').createServer(async (req, res) => {
       await session.close()
     }
   })
+
+test('iPhone setup classifies failures by stage without exposing credentials or local paths', () => {
+  for (const [stage, stderr, expected] of [
+    ['venv', 'venv failed', /创建/],
+    ['dependencies', 'Failed to download: invalid peer certificate: UnknownIssuer', /证书/],
+    ['dependencies', 'Failed to fetch https://user:secret@example.org/', /pypi.org/],
+    ['dependencies', 'No solution found when resolving dependencies', /不兼容/],
+    ['dependencies', 'No space left on device', /空间/],
+    ['dependencies', 'Permission denied /private/tools', /写入权限/],
+    ['verify', 'unexpected version', /版本验证/],
+  ]) {
+    const message = iosInstallFailure({ stderr }, stage)
+    assert.match(message, expected)
+    assert.doesNotMatch(message, /secret|private/)
+  }
+  assert.match(iosInstallFailure({ killed: true }, 'dependencies'), /超时/)
+  assert.match(iosInstallFailure({ killed: true }, 'verify'), /版本验证/)
+})

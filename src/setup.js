@@ -212,7 +212,18 @@ async function usablePython(file, prefix) {
 }
 
 async function findPython(config, uv) {
-  const candidates = [config.pythonPath, 'python3', 'python', ...(process.platform === 'darwin'
+  // Prefer an existing 3.12 runtime over a newer Homebrew Python whose
+  // native dependencies may not yet have compatible wheels.
+  const configured = await usablePython(executable(config.pythonPath), [])
+  if (configured) return configured
+  if (uv) {
+    try {
+      const { stdout } = await command(uv, [...UV_OPTIONS, 'python', 'find', '--system', '3.12'], { timeout: 4000 })
+      const preferred = await usablePython(executable(stdout.trim()), [])
+      if (preferred) return preferred
+    } catch {}
+  }
+  const candidates = ['python3', 'python', ...(process.platform === 'darwin'
     ? ['/opt/homebrew/bin/python3', '/usr/local/bin/python3'] : [])]
   const unique = new Set(candidates.map(executable))
   for (const candidate of unique) {
@@ -223,12 +234,28 @@ async function findPython(config, uv) {
     const python = await usablePython(executable('py'), ['-3'])
     if (python) return python
   }
-  if (uv) {
-    try {
-      const { stdout } = await command(uv, [...UV_OPTIONS, 'python', 'find', '--system', '3.12'], { timeout: 4000 })
-      return await usablePython(executable(stdout.trim()), [])
-    } catch {}
+}
+
+// Only surface known diagnostics. Package manager output can contain private
+// index credentials, proxy URLs, local paths and unrelated environment data.
+export function iosInstallFailure(error, stage) {
+  const detail = String(error.stderr || error.message || '')
+  if (/ENOSPC|no space left/i.test(detail)) return '磁盘空间不足，无法安装 iPhone 工具。'
+  if (/certificate[ _]verify[ _]failed|invalid peer certificate|unknownissuer|self.signed certificate/i.test(detail)) {
+    return 'iPhone 工具下载证书验证失败，请检查系统证书或代理设置。'
   }
+  if (stage === 'verify') return 'iPhone 工具启动或版本验证失败。请检查 Python 3.12 环境。'
+  if (error.killed || /timed? ?out|ETIMEDOUT/i.test(detail)) {
+    return 'iPhone 工具安装超时。已保留下载缓存，请重试。'
+  }
+  if (/failed to build|no solution found|requires[- ]python|no matching distribution|unsupported wheel/i.test(detail)) {
+    return 'iPhone 工具依赖与当前 Python 或系统不兼容，请使用 Python 3.12。'
+  }
+  if (stage === 'venv') return '创建 iPhone 工具环境失败。请检查 Python 和网络连接。'
+  if (/failed to (fetch|download)|connection|network|dns|proxy|HTTP status/i.test(detail)) {
+    return '无法下载 iPhone 工具依赖，请检查对 pypi.org 和 files.pythonhosted.org 的访问。'
+  }
+  return '安装 iPhone 工具依赖失败，请检查 Python 3.12 环境和目录写入权限。'
 }
 
 async function installIOS(paths, python, uv, signal) {
@@ -239,38 +266,46 @@ async function installIOS(paths, python, uv, signal) {
   const env = {
     ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^UV_/i.test(key))),
     UV_CACHE_DIR: join(paths.root, 'cache'),
+    UV_HTTP_TIMEOUT: '90',
+    UV_HTTP_RETRIES: '3',
     UV_PYTHON_INSTALL_DIR: join(paths.root, 'python'),
     PIP_CONFIG_FILE: devNull,
   }
   let published = false
   try {
+    let stage = 'venv'
     try {
       if (python) {
         await command(python.file, [...python.prefix, '-I', '-m', 'venv', directory], { signal, timeout: 45000 })
       } else {
         await command(uv, ['--no-config', '--no-progress', 'venv', '--managed-python',
-          '--python', '3.12', directory], { signal, env, timeout: 180000 })
+          '--python', '3.12', directory], { signal, env, timeout: 600000 })
       }
-    } catch {
-      signal.throwIfAborted()
-      throw new Error('创建 iPhone 工具环境失败。请检查 Python 和网络连接。')
-    }
-    const runtime = venvPython(directory)
-    try {
+      const runtime = venvPython(directory)
       const requirement = 'pymobiledevice3==' + PMD3_VERSION
+      stage = 'dependencies'
       if (uv) {
-        await command(uv, [...UV_OPTIONS, 'pip', 'install', '--python', runtime,
-          '--default-index', 'https://pypi.org/simple', requirement], { signal, env, timeout: 180000 })
+        const args = [...UV_OPTIONS, 'pip', 'install', '--python', runtime,
+          '--default-index', 'https://pypi.org/simple', requirement]
+        // Reinstall from the plugin cache even if PyPI is unreachable.
+        try {
+          await command(uv, [...args, '--offline'], { signal, env, timeout: 30000 })
+        } catch {
+          signal.throwIfAborted()
+          await command(uv, args, { signal, env, timeout: 600000 })
+        }
       } else {
         await command(runtime, ['-I', '-m', 'pip', '--isolated', 'install', '--no-input',
-          '--disable-pip-version-check', '--no-cache-dir', '--index-url',
-          'https://pypi.org/simple', requirement], { signal, env, timeout: 180000 })
+          '--disable-pip-version-check', '--cache-dir', join(paths.root, 'pip-cache'),
+          '--timeout', '90', '--retries', '3', '--index-url',
+          'https://pypi.org/simple', requirement], { signal, env, timeout: 600000 })
       }
-      const { stdout } = await command(runtime, ['-I', '-m', 'pymobiledevice3', 'version'], { signal, timeout: 10000 })
+      stage = 'verify'
+      const { stdout } = await command(runtime, ['-I', '-m', 'pymobiledevice3', 'version'], { signal, timeout: 30000 })
       if (stdout.trim() !== PMD3_VERSION) throw new Error('unexpected version')
-    } catch {
+    } catch (error) {
       signal.throwIfAborted()
-      throw new Error('安装 iPhone 工具失败，请检查网络后重试。')
+      throw new Error(iosInstallFailure(error, stage), { cause: error })
     }
     // Publish the verified venv's stable path only after Python and the CLI launched.
     signal.throwIfAborted()
@@ -322,7 +357,7 @@ async function openWindowsPage(kind, signal) {
 async function iosVersion(tool, signal) {
   if (!tool) return undefined
   try {
-    const { stdout } = await command(tool.file, [...tool.prefix, 'version'], { signal, timeout: 4500 })
+    const { stdout } = await command(tool.file, [...tool.prefix, 'version'], { signal, timeout: 15000 })
     return stdout.trim().match(/^\d+\.\d+\.\d+$/)?.[0]
   } catch {}
 }
