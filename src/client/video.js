@@ -1,4 +1,4 @@
-import { asView, ByteReader, coreDevicePackets, harmonyStreamPackets } from '../packets.js'
+import { asView, ByteReader, coreDevicePackets, imageStreamPackets } from '../packets.js'
 import { defaultT } from './locales.js'
 
 function appendBytes(first, second) {
@@ -183,7 +183,7 @@ async function mp4Video(request, path, signal, paint, fault, t) {
   }
 }
 
-async function harmonyVideo(reader, paint, onFormat, signal) {
+async function imageStream(reader, paint, onFormat, signal) {
   let width = 0
   let height = 0
   let latest = null
@@ -201,7 +201,7 @@ async function harmonyVideo(reader, paint, onFormat, signal) {
         }
         const data = latest
         latest = null
-        const frame = await createImageBitmap(new Blob([data], { type: 'image/jpeg' }))
+        const frame = await createImageBitmap(new Blob([data], { type: data[0] === 0x89 ? 'image/png' : 'image/jpeg' }))
         try {
           if (signal.aborted) break
           if (frame.width !== width || frame.height !== height) {
@@ -220,7 +220,7 @@ async function harmonyVideo(reader, paint, onFormat, signal) {
   })()
 
   try {
-    for await (const data of harmonyStreamPackets(reader)) {
+    for await (const data of imageStreamPackets(reader)) {
       if (signal.aborted || decodeError) break
       // Overwrite any undecoded frame so busy clients always paint the newest frame.
       latest = data
@@ -240,12 +240,12 @@ async function harmonyVideo(reader, paint, onFormat, signal) {
 
 export async function monitorVideo(info, request, signal, paint, onFormat, onError, t = defaultT) {
   const path = '/sessions/' + info.id
-  if (info.mode === 'harmony-stream') {
+  if (info.mode === 'harmony-stream' || info.mode === 'iphone-stream') {
     const response = await request(path + '/video', { signal })
     if (!response.ok) throw new Error((await response.json()).error)
     const reader = new ByteReader(response.body)
     try {
-      await harmonyVideo(reader, paint, onFormat, signal)
+      await imageStream(reader, paint, onFormat, signal)
     } finally {
       await reader.close()
     }

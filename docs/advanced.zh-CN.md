@@ -58,6 +58,8 @@ Android、iPhone、iOS 模拟器及实时推流模式的鸿蒙设备均使用实
 
 - **CoreDevice 实时预览**。插件通过 pymobiledevice3 `11.75.0+` 在 iOS 27+ 上获取 HEVC 画面并发送操作。信任电脑并打开开发者模式后，在「环境配置 → iPhone」点击 **安装 iPhone 工具**，再点击 **准备 iPhone** 挂载开发者镜像。安装工具时会按需配置独立的 Python。Windows 用户可点击 **打开 Apple Devices 安装页**。[pymobiledevice3 屏幕控制](https://doronz88.github.io/pymobiledevice3/latest/guides/screen-mirroring/)
 - **H.264 兼容模式**。桌面端无法解码 HEVC 时，在环境配置中点击 **安装 FFmpeg**，然后重连。若使用自行安装的版本，将 `DSH_MOBILE_FFMPEG` 指向支持 `libx264` 的可执行文件。[FFmpeg 下载](https://ffmpeg.org/download.html)
+- **iOS 18.6 兼容预览**。请用插件安装的 iPhone 工具，在「环境配置 → iPhone」点「准备 iPhone」，再选「连接手机」。iOS 27 以下默认通过 Instruments 连续获取画面，最多每秒采集 15 帧，实际速度取决于设备与 USB 连接。长连接失败时自动改为定时截图。选择「仅截图」仍需手动刷新。
+- **在 Mac 上启用触控**。如显示「仅可观看」，用 Xcode 打开 [WebDriverAgent](https://github.com/appium/WebDriverAgent) 的 `WebDriverAgent.xcodeproj`。选 `WebDriverAgentRunner`，在 Signing & Capabilities 中选择开发团队并设置唯一的 Bundle Identifier。选择这台 iPhone，执行 Product → Test（⌘U）。保持测试运行，断开插件预览再重新连接。插件通过 USB 检测设备端 8100 端口，复用已有会话，或在首次输入时为就绪的空闲 Runner 创建会话。断开预览时只结束插件自己创建的会话。[签名说明](https://appium.github.io/appium-xcuitest-driver/latest/getting-started/provisioning-profile/)
 - **单张截图**。旧版 iPhone 或实时画面不可用时，选择预览面板里的 **仅截图**。优先使用 pymobiledevice3，失败时可回退至已安装的 go-ios。若使用自行安装的版本，可设置 `DSH_MOBILE_GO_IOS`。[go-ios 下载](https://github.com/danielpaulus/go-ios/releases)
 - **WebDriverAgent**。通过 `DSH_MOBILE_WDA_TARGETS` 配置设备 UDID、本机 HTTP 地址和已有会话 ID，可接入定时截图、点按和单指滑动。会话由原启动工具管理。
 - **iOS 模拟器**。已启动的模拟器未出现在 Harness 时，在 Mac 上运行 `xcrun simctl list devices booted` 检查 Xcode 和 iOS 运行时，再刷新设备列表。

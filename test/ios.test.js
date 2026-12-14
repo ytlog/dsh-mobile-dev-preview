@@ -34,7 +34,7 @@ else if (args.slice(0, 4).join(' ') === 'developer dvt screenshot --udid') {
     const device = (await iphoneDevices(config)).find(item => item.serial === 'test-usb')
     assert.equal(device.usb, true)
     const session = await startIphone({ ...device, version: '26.1' }, config)
-    assert.equal(session.mode, 'snapshot')
+    assert.equal(session.mode, 'iphone-refresh')
     assert.equal((await session.screenshot()).toString(), 'picture')
   })
 
@@ -90,3 +90,36 @@ test('iPhone setup classifies failures by stage without exposing credentials or 
   assert.match(iosInstallFailure({ killed: true }, 'dependencies'), /超时/)
   assert.match(iosInstallFailure({ killed: true }, 'verify'), /版本验证/)
 })
+
+test('iOS 18.6 continuously delivers frames and enables input only for available services',
+  { skip: process.platform === 'win32', timeout: 15000 }, async t => {
+    const { fileURLToPath } = await import('node:url')
+    const { ByteReader } = await import('../src/packets.js')
+    const toolsDir = await mkdtemp(join(tmpdir(), 'mdp-bridge-'))
+    t.after(() => rm(toolsDir, { recursive: true, force: true }))
+    const pythonPath = join(toolsDir, 'python')
+    const fixture = fileURLToPath(new URL('./ios-preview-fixture.py', import.meta.url))
+    await writeFile(pythonPath, `#!/bin/sh
+shift 2
+exec python3 -I -B "${fixture}" "$@"
+`, { mode: 0o700 })
+    for (const serial of ['hid', 'wda', 'idle', 'view']) {
+      const session = await startIphone({ serial, version: '18.6' }, { toolsDir, pythonPath }, t.signal)
+      try {
+        assert.equal(session.mode, 'iphone-stream')
+        const reader = new ByteReader(session.video)
+        for (let i = 0; i < 2; i++) {
+          assert.equal(Buffer.from(await reader.read(4)).readUInt32BE(), 4)
+          assert.equal(Buffer.from(await reader.read(4)).toString('hex'), '89504e47')
+        }
+        if (serial === 'view') assert.equal(session.input, undefined)
+        else {
+          await session.input({ kind: 'pointer', phase: 'down', x: 0.25, y: 0.5 })
+          await session.input({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.75 })
+        }
+      } finally {
+        await session.close()
+        await session.ended
+      }
+    }
+  })

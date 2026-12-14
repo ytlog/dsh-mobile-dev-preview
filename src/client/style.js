@@ -374,7 +374,7 @@ button.mdp-composer-button {
   font-weight: 600;
 }
 
-.mdp-connect-actions { gap: 6px; }
+.mdp-connect-actions { gap: 6px; flex-wrap: wrap; justify-content: center; }
 .mdp-connect-actions button { min-height: 30px; padding-inline: 13px; }
 
 .mdp-frame {

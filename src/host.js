@@ -143,7 +143,7 @@ export function createMobileHost(config = {}) {
     return found
   }
 
-  async function start(peerId, deviceId, snapshot, replace, response) {
+  async function start(peerId, deviceId, snapshot, replace, response, compatibility) {
     if (typeof deviceId !== 'string') throw new Error('需要指定设备。')
     const device = await findDevice(deviceId)
     if (!device) throw new Error('设备已断开，请重新选择。')
@@ -177,7 +177,8 @@ export function createMobileHost(config = {}) {
           mode: 'snapshot', screenshot: signal => iphoneScreenshot(device, config, signal), close() {},
         } : device.platform === 'ios' && config.wdaTargets[device.serial]
           ? await startWda(config.wdaTargets[device.serial], abort.signal)
-          : await (device.platform === 'android' ? startAndroid : startIphone)(device, config, abort.signal)
+          : device.platform === 'android' ? await startAndroid(device, config, abort.signal)
+          : await startIphone(device, config, abort.signal, compatibility)
       if (abort.signal.aborted || response.destroyed) {
         await connection.close()
         throw new Error('预览请求已取消。')
@@ -258,7 +259,7 @@ export function createMobileHost(config = {}) {
       }
       if (resource === 'sessions' && parts.length === 1 && method === 'POST') {
         const options = await body(request)
-        const session = await start(peer.id, options.deviceId, options.snapshot === true, options.replace === true, response)
+        const session = await start(peer.id, options.deviceId, options.snapshot === true, options.replace === true, response, options.compatibility === true)
         if (!session) return json(response, 409, { error: '手机正在另一个窗口预览。点击「连接手机」可切换到这里。' })
         return json(response, 201, { id: session.id, mode: session.connection.mode,
           input: !!session.connection.input,

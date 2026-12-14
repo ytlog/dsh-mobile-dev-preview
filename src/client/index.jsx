@@ -22,8 +22,8 @@ import { monitorVideo } from './video.js'
 const PACKAGE = 'dsh-mobile-dev-preview'
 const KIND = 'mobile-dev-preview'
 const API = '/api/mobile-dev-preview'
-const SNAPSHOT_MODES = new Set(['snapshot', 'wda', 'simulator', 'harmony'])
-const REFRESHING_SNAPSHOTS = new Set(['wda', 'simulator', 'harmony'])
+const SNAPSHOT_MODES = new Set(['snapshot', 'wda', 'simulator', 'harmony', 'iphone-refresh'])
+const REFRESHING_SNAPSHOTS = new Set(['wda', 'simulator', 'harmony', 'iphone-refresh'])
 export const name = KIND
 export const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'conversation']
 
@@ -427,7 +427,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   function suspendPreview() {
     const current = operation.current
     if (!current) return
-    resumePreview.current = { device: current.device, snapshot: current.snapshot }
+    resumePreview.current = { device: current.device, snapshot: current.snapshot, compatibility: current.compatibility }
     void stop()
   }
 
@@ -435,7 +435,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     if (!canPreview()) return suspendPreview()
     const previous = resumePreview.current
     resumePreview.current = null
-    if (previous) void connect(previous.device, previous.snapshot, false)
+    if (previous) void connect(previous.device, previous.snapshot, false, previous.compatibility)
   }
 
   useEffect(updatePreviewVisibility, [tab.visible])
@@ -522,11 +522,11 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     }
   }
 
-  async function connect(device, snapshot = false, replace = true) {
+  async function connect(device, snapshot = false, replace = true, compatibility = false) {
     if (device?.state !== 'device' || !canPreview() || operation.current?.opening) return
     const released = stop()
     const abort = new AbortController()
-    const current = { abort, device, snapshot, info: null, queue: null, opening: true }
+    const current = { abort, device, snapshot, compatibility, info: null, queue: null, opening: true }
     operation.current = current
     setBusy(true)
     notice(tRef.current('status.connecting', { name: displayDeviceName(device, tRef.current) }))
@@ -536,7 +536,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       setText('')
       format.current = {}
       geometry.current = { rotation: 0 }
-      const info = await post('/sessions', { deviceId: device.id, snapshot, replace }, { signal: abort.signal }, tRef.current)
+      const info = await post('/sessions', { deviceId: device.id, snapshot, replace, compatibility }, { signal: abort.signal }, tRef.current)
       if (operation.current !== current) { await remove(info); return }
       current.info = info
       current.queue = inputQueue(input => post('/sessions/' + info.id + '/input', input, undefined, tRef.current), failure => {
@@ -982,6 +982,8 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       <WarningIcon size={15} />
       <span>{[error, ...inventory.errors].filter(Boolean).map(message => localizeMessage(message, t)).join('\n')}</span>
     </div>}
+    {connected?.mode === 'iphone-refresh' && <p className="mdp-status">{t('stage.iphoneRefresh')}</p>}
+    {connected?.mode === 'iphone-stream' && !connected.input && <p className="mdp-status">{t('stage.iphoneView')}</p>}
     {setupOpen && <SetupPanel report={environment} checking={setupChecking} error={setupError}
       running={setupRunning} notice={setupNotice && t(setupNotice)} t={t}
       androidReady={inventory.devices.some(device => device.platform === 'android' && device.state === 'device')}
@@ -1003,6 +1005,9 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
             <strong>{pending ? t('stage.connecting') : inventory.devices.length ? t('stage.readyTitle') : t('stage.emptyTitle')}</strong>
             {pending ? <span>{t('stage.waitingFrame')}</span> : selected?.state === 'device' ? <div className="mdp-connect-actions">
               <Button size="sm" variant="primary" aria-label={t('stage.connectAria')} onClick={() => connect(selected)}>{t('stage.connect')}</Button>
+              {selected.platform === 'ios' && !selected.simulator && inventory.tools.iphone &&
+                (!selected.version || Number.parseInt(selected.version, 10) >= 27) &&
+                <Button size="sm" variant="outline" onClick={() => connect(selected, false, true, true)}>{t('stage.iphoneCompat')}</Button>}
               {selected.platform === 'ios' && !selected.simulator && (inventory.tools.goIos || inventory.tools.iphone) && <Button size="sm" variant="outline"
                 onClick={() => connect(selected, true)}>{t('stage.snapshotOnly')}</Button>}
             </div> : <span>{t('stage.emptyHint')}</span>}

@@ -3,7 +3,10 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { iphoneButtons } from './device-commands.js'
+import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import { fileURLToPath } from 'node:url'
+import { iphoneButtons, wdaButtons } from './device-commands.js'
 import { childProcess, command, ffmpegPath, goIosPath, iosTool, sleep } from './process.js'
 
 export function xcodePhones(entries) {
@@ -103,12 +106,84 @@ export async function iphoneScreenshot(device, config, signal) {
   }
 }
 
-export async function startIphone(device, config, signal) {
+const previewScript = fileURLToPath(new URL('./ios-preview.py', import.meta.url))
+
+async function instrumentsPreview(device, tool, signal) {
+  // The bundled runtime exposes the Python APIs in addition to the CLI.
+  if (!tool?.prefix.includes('-m')) return null
+  const major = Number.parseInt(device.version, 10) || 17
+  const child = spawn(tool.file, ['-I', '-B', previewScript, device.serial, String(major)],
+    { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+  const ended = new Promise(resolve => child.once('close', resolve))
+  let pending
+  const lines = createInterface({ input: child.stderr })
+  function finish(value) {
+    pending?.(value)
+    pending = undefined
+  }
+  function close() {
+    finish(null)
+    if (child.exitCode === null && child.signalCode === null) child.kill()
+    child.stdout.destroy()
+  }
+  function receive(timeout) {
+    return new Promise(resolve => {
+      const timer = setTimeout(() => { finish(null); close() }, timeout)
+      pending = value => { clearTimeout(timer); resolve(value) }
+    })
+  }
+  child.once('error', close)
+  child.stdin.on('error', close)
+  lines.on('line', line => { if (line.startsWith('MDP ')) finish(line.slice(4)) })
+  signal?.addEventListener('abort', close, { once: true })
+  ended.then(() => {
+    finish(null)
+    signal?.removeEventListener('abort', close)
+  })
+  const control = await receive(25000)
+  signal?.throwIfAborted()
+  if (!['hid', 'wda', 'view'].includes(control)) {
+    close()
+    return null
+  }
+  const stream = {
+    mode: 'iphone-stream', video: child.stdout, ended,
+    async close() {
+      if (control === 'wda' && child.stdin.writable) {
+        child.stdin.end('close\n')
+        child.stdout.resume()
+        await Promise.race([ended, sleep(1500)])
+      }
+      close()
+    },
+  }
+  if (control === 'view') return stream
+  // Let a normal session close release any WDA session created by this helper.
+  signal?.removeEventListener('abort', close)
+  const buttons = Object.keys(control === 'wda' ? wdaButtons : iphoneButtons)
+  return {
+    ...stream, buttons,
+    async input(value) {
+      if (value.kind !== 'pointer' && !(value.kind === 'key' && buttons.includes(value.key))) {
+        throw new Error('iPhone 无法处理此输入。')
+      }
+      if (!child.stdin.writable || pending) throw new Error('设备输入繁忙。')
+      const result = receive(5000)
+      child.stdin.write(JSON.stringify(value) + '\n')
+      if (await result !== 'ok') throw new Error('iPhone 无法处理此输入。')
+    },
+  }
+}
+
+export async function startIphone(device, config, signal, compatibility = false) {
+  signal?.throwIfAborted()
   const tool = iosTool(config)
-  if (!tool || (device.version && Number(device.version.split('.')[0]) < 27)) {
+  if (compatibility || !tool || (device.version && Number(device.version.split('.')[0]) < 27)) {
     if (!tool && !goIosPath(config)) throw new Error('请在「环境配置」中安装 iPhone 预览工具。')
+    const preview = await instrumentsPreview(device, tool, signal)
+    if (preview) return preview
     return {
-      mode: 'snapshot',
+      mode: 'iphone-refresh',
       screenshot: requestSignal => iphoneScreenshot(device, config, requestSignal),
       close() {},
     }

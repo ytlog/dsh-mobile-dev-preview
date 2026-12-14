@@ -336,6 +336,9 @@ var zh = {
   "stage.waitingFrame": "\u6B63\u5728\u7B49\u5F85\u753B\u9762\u2026",
   "stage.connectAria": "\u8FDE\u63A5",
   "stage.connect": "\u8FDE\u63A5\u624B\u673A",
+  "stage.iphoneCompat": "\u517C\u5BB9\u9884\u89C8",
+  "stage.iphoneRefresh": "\u5F53\u524D\u4E3A\u81EA\u52A8\u622A\u56FE\uFF0C\u53EA\u80FD\u67E5\u770B\u3002\u8BF7\u5728\u73AF\u5883\u914D\u7F6E\u4E2D\u51C6\u5907 iPhone\uFF0C\u6216\u8FDE\u63A5\u5DF2\u6709\u7684 WDA \u4F1A\u8BDD\u4EE5\u63A7\u5236\u624B\u673A\u3002",
+  "stage.iphoneView": "\u5F53\u524D\u4EC5\u53EF\u89C2\u770B\u3002\u624B\u673A\u672A\u63D0\u4F9B\u53EF\u7528\u7684\u89E6\u63A7\u670D\u52A1\uFF0C\u8BF7\u542F\u52A8 WebDriverAgent \u4F1A\u8BDD\u540E\u91CD\u65B0\u8FDE\u63A5\u3002",
   "stage.snapshotOnly": "\u4EC5\u622A\u56FE",
   "stage.emptyHint": "\u8BF7\u8FDE\u63A5\u5E76\u6388\u6743\u624B\u673A\uFF0C\u6216\u542F\u52A8\u672C\u673A\u6A21\u62DF\u5668",
   "stage.surfaceAria": "\u624B\u673A\u753B\u9762",
@@ -554,6 +557,9 @@ var en = {
   "stage.waitingFrame": "Waiting for screen\u2026",
   "stage.connectAria": "Connect",
   "stage.connect": "Connect",
+  "stage.iphoneCompat": "Compatibility preview",
+  "stage.iphoneRefresh": "Auto-refreshing screenshots are view-only. Prepare the iPhone in Environment Setup or connect an existing WDA session for control.",
+  "stage.iphoneView": "View only. No touch service is available. Start a WebDriverAgent session and reconnect.",
   "stage.snapshotOnly": "Screenshot only",
   "stage.emptyHint": "Connect and authorize a phone, or start a local emulator or simulator",
   "stage.surfaceAria": "Device screen",
@@ -2166,7 +2172,7 @@ button.mdp-composer-button {
   font-weight: 600;
 }
 
-.mdp-connect-actions { gap: 6px; }
+.mdp-connect-actions { gap: 6px; flex-wrap: wrap; justify-content: center; }
 .mdp-connect-actions button { min-height: 30px; padding-inline: 13px; }
 
 .mdp-frame {
@@ -2450,10 +2456,10 @@ async function* coreDevicePackets(reader) {
     yield { type: packet[0], data: packet.subarray(1) };
   }
 }
-async function* harmonyStreamPackets(reader) {
+async function* imageStreamPackets(reader) {
   for (let header; header = await reader.read(4, true); ) {
     const size = asView(header).getUint32(0);
-    if (size < 4) throw new Error("\u9E3F\u8499\u89C6\u9891\u5E27\u957F\u5EA6\u65E0\u6548\u3002");
+    if (size < 4) throw new Error("\u89C6\u9891\u6570\u636E\u957F\u5EA6\u65E0\u6548\u3002");
     yield await reader.read(size);
   }
 }
@@ -2644,7 +2650,7 @@ async function mp4Video(request2, path, signal, paint, fault, t) {
     });
   }
 }
-async function harmonyVideo(reader, paint, onFormat, signal) {
+async function imageStream(reader, paint, onFormat, signal) {
   let width = 0;
   let height = 0;
   let latest = null;
@@ -2663,7 +2669,7 @@ async function harmonyVideo(reader, paint, onFormat, signal) {
         }
         const data = latest;
         latest = null;
-        const frame = await createImageBitmap(new Blob([data], { type: "image/jpeg" }));
+        const frame = await createImageBitmap(new Blob([data], { type: data[0] === 137 ? "image/png" : "image/jpeg" }));
         try {
           if (signal.aborted) break;
           if (frame.width !== width || frame.height !== height) {
@@ -2681,7 +2687,7 @@ async function harmonyVideo(reader, paint, onFormat, signal) {
     }
   })();
   try {
-    for await (const data of harmonyStreamPackets(reader)) {
+    for await (const data of imageStreamPackets(reader)) {
       if (signal.aborted || decodeError) break;
       latest = data;
       const notify = wake;
@@ -2699,12 +2705,12 @@ async function harmonyVideo(reader, paint, onFormat, signal) {
 }
 async function monitorVideo(info, request2, signal, paint, onFormat, onError, t = defaultT) {
   const path = "/sessions/" + info.id;
-  if (info.mode === "harmony-stream") {
+  if (info.mode === "harmony-stream" || info.mode === "iphone-stream") {
     const response = await request2(path + "/video", { signal });
     if (!response.ok) throw new Error((await response.json()).error);
     const reader = new ByteReader(response.body);
     try {
-      await harmonyVideo(reader, paint, onFormat, signal);
+      await imageStream(reader, paint, onFormat, signal);
     } finally {
       await reader.close();
     }
@@ -2740,8 +2746,8 @@ async function monitorVideo(info, request2, signal, paint, onFormat, onError, t 
 var PACKAGE = "dsh-mobile-dev-preview";
 var KIND = "mobile-dev-preview";
 var API = "/api/mobile-dev-preview";
-var SNAPSHOT_MODES = /* @__PURE__ */ new Set(["snapshot", "wda", "simulator", "harmony"]);
-var REFRESHING_SNAPSHOTS = /* @__PURE__ */ new Set(["wda", "simulator", "harmony"]);
+var SNAPSHOT_MODES = /* @__PURE__ */ new Set(["snapshot", "wda", "simulator", "harmony", "iphone-refresh"]);
+var REFRESHING_SNAPSHOTS = /* @__PURE__ */ new Set(["wda", "simulator", "harmony", "iphone-refresh"]);
 var name = KIND;
 var inject = ["slots", "locale", "sidebarRight", "sidebarRightTabs", "conversation"];
 async function request(path, options = {}) {
@@ -3166,14 +3172,14 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   function suspendPreview() {
     const current = operation.current;
     if (!current) return;
-    resumePreview.current = { device: current.device, snapshot: current.snapshot };
+    resumePreview.current = { device: current.device, snapshot: current.snapshot, compatibility: current.compatibility };
     void stop();
   }
   function updatePreviewVisibility() {
     if (!canPreview()) return suspendPreview();
     const previous = resumePreview.current;
     resumePreview.current = null;
-    if (previous) void connect(previous.device, previous.snapshot, false);
+    if (previous) void connect(previous.device, previous.snapshot, false, previous.compatibility);
   }
   (0, import_react7.useEffect)(updatePreviewVisibility, [tab.visible]);
   (0, import_react7.useEffect)(() => {
@@ -3255,11 +3261,11 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       current.grabbing = false;
     }
   }
-  async function connect(device, snapshot = false, replace = true) {
+  async function connect(device, snapshot = false, replace = true, compatibility = false) {
     if (device?.state !== "device" || !canPreview() || operation.current?.opening) return;
     const released = stop();
     const abort = new AbortController();
-    const current = { abort, device, snapshot, info: null, queue: null, opening: true };
+    const current = { abort, device, snapshot, compatibility, info: null, queue: null, opening: true };
     operation.current = current;
     setBusy(true);
     notice(tRef.current("status.connecting", { name: displayDeviceName(device, tRef.current) }));
@@ -3269,7 +3275,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       setText("");
       format.current = {};
       geometry.current = { rotation: 0 };
-      const info = await post("/sessions", { deviceId: device.id, snapshot, replace }, { signal: abort.signal }, tRef.current);
+      const info = await post("/sessions", { deviceId: device.id, snapshot, replace, compatibility }, { signal: abort.signal }, tRef.current);
       if (operation.current !== current) {
         await remove(info);
         return;
@@ -3740,7 +3746,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       onAction: capture,
       onStop: finishRecording
     }
-  ))), !!(error || inventory.errors.length) && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-feedback", role: "alert" }, /* @__PURE__ */ import_react7.default.createElement(WarningIcon, { size: 15 }), /* @__PURE__ */ import_react7.default.createElement("span", null, [error, ...inventory.errors].filter(Boolean).map((message) => localizeMessage(message, t)).join("\n"))), setupOpen && /* @__PURE__ */ import_react7.default.createElement(
+  ))), !!(error || inventory.errors.length) && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-feedback", role: "alert" }, /* @__PURE__ */ import_react7.default.createElement(WarningIcon, { size: 15 }), /* @__PURE__ */ import_react7.default.createElement("span", null, [error, ...inventory.errors].filter(Boolean).map((message) => localizeMessage(message, t)).join("\n"))), connected?.mode === "iphone-refresh" && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-status" }, t("stage.iphoneRefresh")), connected?.mode === "iphone-stream" && !connected.input && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-status" }, t("stage.iphoneView")), setupOpen && /* @__PURE__ */ import_react7.default.createElement(
     SetupPanel,
     {
       report: environment,
@@ -3772,7 +3778,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       t,
       onClose: () => setFileSession(null)
     }
-  ), !marking && status && !pending && !error && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-notice mdp-status", role: "status" }, status), /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-workspace", "data-marking": marking }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-viewport", ref: viewport }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-stage", "aria-busy": pending }, !ready && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-placeholder" }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-placeholder-icon" }, pending ? /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.StateDot, { state: "ongoing", size: 21 }) : /* @__PURE__ */ import_react7.default.createElement(PreviewGlyph, { size: 24 })), /* @__PURE__ */ import_react7.default.createElement("strong", null, pending ? t("stage.connecting") : inventory.devices.length ? t("stage.readyTitle") : t("stage.emptyTitle")), pending ? /* @__PURE__ */ import_react7.default.createElement("span", null, t("stage.waitingFrame")) : selected?.state === "device" ? /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-connect-actions" }, /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { size: "sm", variant: "primary", "aria-label": t("stage.connectAria"), onClick: () => connect(selected) }, t("stage.connect")), selected.platform === "ios" && !selected.simulator && (inventory.tools.goIos || inventory.tools.iphone) && /* @__PURE__ */ import_react7.default.createElement(
+  ), !marking && status && !pending && !error && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-notice mdp-status", role: "status" }, status), /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-workspace", "data-marking": marking }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-viewport", ref: viewport }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-stage", "aria-busy": pending }, !ready && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-placeholder" }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-placeholder-icon" }, pending ? /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.StateDot, { state: "ongoing", size: 21 }) : /* @__PURE__ */ import_react7.default.createElement(PreviewGlyph, { size: 24 })), /* @__PURE__ */ import_react7.default.createElement("strong", null, pending ? t("stage.connecting") : inventory.devices.length ? t("stage.readyTitle") : t("stage.emptyTitle")), pending ? /* @__PURE__ */ import_react7.default.createElement("span", null, t("stage.waitingFrame")) : selected?.state === "device" ? /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-connect-actions" }, /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { size: "sm", variant: "primary", "aria-label": t("stage.connectAria"), onClick: () => connect(selected) }, t("stage.connect")), selected.platform === "ios" && !selected.simulator && inventory.tools.iphone && (!selected.version || Number.parseInt(selected.version, 10) >= 27) && /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { size: "sm", variant: "outline", onClick: () => connect(selected, false, true, true) }, t("stage.iphoneCompat")), selected.platform === "ios" && !selected.simulator && (inventory.tools.goIos || inventory.tools.iphone) && /* @__PURE__ */ import_react7.default.createElement(
     import_dsh_client_ui_primitives5.Button,
     {
       size: "sm",

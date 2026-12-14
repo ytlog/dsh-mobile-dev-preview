@@ -22,6 +22,7 @@ No more taking screenshots on your phone, transferring files to your computer, o
 | --- | --- | --- | --- |
 | **Android** (phone or emulator, macOS / Windows / Ubuntu) | Live video via scrcpy; touch, swipe, wheel scroll, text paste, and hardware shortcuts | Auto-snap to UI controls, manual box, or point | PNG screenshot, live video recording, camera launch, shared storage browsing |
 | **iOS Simulator** (macOS) | Live 60fps H.264 video via CoreSimulator + VideoToolbox; live cursor-following drag, tap, wheel scroll, text input, and Home/Lock via native runtime input or AXe | Auto-snap to UI controls with AXe; manual box or point | PNG screenshot, live video recording, Simulator Media browsing |
+| **iPhone compatibility preview (including iOS 18.6)** | Continuous USB frames with optional native input or [WebDriverAgent](docs/advanced.md) | Manual box or point | Screenshot and recording |
 | **iPhone on iOS 27+** (USB, macOS / Windows / Ubuntu) | Live HEVC video via CoreDevice (with H.264 FFmpeg fallback); touch, swipe, wheel scroll, keyboard, and supported shortcuts | Manual box or point | PNG screenshot, live video recording, USB Media browsing |
 | **HarmonyOS** (phone or emulator, macOS / Windows / Ubuntu) | Live real-time streaming via `uitest_agent` over `hdc fport` (with `snapshot_display` fallback); live cursor-following drag, tap, long-press, wheel scroll, text paste, and hardware shortcuts | Auto-snap to ArkUI controls, manual box, or point | PNG screenshot, live video recording, accessible device file browsing |
 

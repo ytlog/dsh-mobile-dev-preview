@@ -22,6 +22,7 @@
 | --- | --- | --- | --- |
 | **Android 真机 / 模拟器**（macOS / Windows / Ubuntu） | 基于 scrcpy 的实时画面；支持点按、滑动、滚轮滚动、文本粘贴与硬件快捷键 | 控件自动吸附、手动框选、打点 | PNG 截图、视频流录屏、唤起相机、浏览共享存储 |
 | **iOS 模拟器**（macOS） | 基于 CoreSimulator + VideoToolbox 的 60fps 硬件 H.264 实时流（免录屏权限）；支持原生输入的运行时可直接使用跟手拖动、点按、滚轮滚动、文本输入与 Home/锁屏键 | 安装 AXe 后支持控件自动吸附；支持手动框选、打点 | PNG 截图、视频流录屏、浏览模拟器媒体目录 |
+| **iPhone 兼容预览（含 iOS 18.6）** | USB 连续画面，支持可用的触控服务或运行中的 [WebDriverAgent](docs/advanced.zh-CN.md) | 手动框选、打点 | 截图、录屏 |
 | **iPhone 真机，iOS 27+**（USB，macOS / Windows / Ubuntu） | 基于 CoreDevice 的 HEVC 实时画面（支持 FFmpeg H.264 兼容回退）；支持点按、滑动、滚轮滚动、实体键盘及部分快捷键 | 手动框选、打点 | PNG 截图、视频流录屏、浏览 USB 媒体目录 |
 | **HarmonyOS 真机 / 模拟器**（macOS / Windows / Ubuntu） | 基于 `hdc fport` + `uitest_agent` 的实时推流与长连接 RPC 控屏（支持 `snapshot_display` 自动降级）；支持实时跟手拖动、点按、长按、滚轮滚动、文本粘贴与硬件快捷键 | ArkUI 控件自动吸附、手动框选、打点 | PNG 截图、视频流录屏、浏览设备可访问目录 |
 

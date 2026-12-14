@@ -22,7 +22,7 @@ import {
   packUitestRpc, parseHarmonyProbe, parseHdcHelp, parseHdcTargets, parseHdcVersion, selectHarmonyAgentEntry,
 } from '../src/harmony.js'
 import { createMobileHost, validateInput } from '../src/host.js'
-import { ByteReader, coreDevicePackets, harmonyStreamPackets, hevcConfigurationAnnexB, hevcSampleAnnexB } from '../src/packets.js'
+import { ByteReader, coreDevicePackets, imageStreamPackets, hevcConfigurationAnnexB, hevcSampleAnnexB } from '../src/packets.js'
 import { startWda, wdaTargets } from '../src/wda.js'
 import { bootedIosSimulators, parseAxeDisplays, parseAxeVersion, simulatorInputArgs, startSimulator } from '../src/simulator.js'
 import { setupAssets } from '../src/setup-assets.js'
@@ -880,7 +880,7 @@ test('harmony stream helpers parse JPEG boundaries, ZIP agents, scale and RPC in
     yield packet.subarray(11)
   })()
   const decoded = []
-  for await (const frame of harmonyStreamPackets(new ByteReader(stream))) decoded.push(Buffer.from(frame))
+  for await (const frame of imageStreamPackets(new ByteReader(stream))) decoded.push(Buffer.from(frame))
   assert.equal(decoded.length, 1)
   assert.deepEqual(decoded[0], sampleJpeg)
 
@@ -1048,7 +1048,7 @@ if (args.join(' ') === 'list targets -v') {
       })
       assert.equal(videoRes.status, 200)
       const reader = new ByteReader(videoRes.body)
-      const iter = harmonyStreamPackets(reader)
+      const iter = imageStreamPackets(reader)
       const first = await iter.next()
       assert.equal(first.done, false)
       assert.deepEqual(Buffer.from(first.value), sampleJpeg)

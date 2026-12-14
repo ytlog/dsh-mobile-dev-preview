@@ -51,10 +51,10 @@ export async function* coreDevicePackets(reader) {
   }
 }
 
-export async function* harmonyStreamPackets(reader) {
+export async function* imageStreamPackets(reader) {
   for (let header; (header = await reader.read(4, true));) {
     const size = asView(header).getUint32(0)
-    if (size < 4) throw new Error('鸿蒙视频帧长度无效。')
+    if (size < 4) throw new Error('视频数据长度无效。')
     yield await reader.read(size)
   }
 }
