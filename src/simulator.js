@@ -43,11 +43,36 @@ export function bootedIosSimulators(inventory) {
   })
 }
 
+// CoreSimulator keeps booted devices alive after Simulator.app exits. Only
+// inspect on-screen Simulator windows. macOS can redact their titles, in
+// which case we cannot infer which individual device owns a visible window.
+const simulatorWindows = `
+ObjC.import('CoreGraphics')
+const list = $.CGWindowListCopyWindowInfo(1, 0)
+const windows = ObjC.deepUnwrap(ObjC.castRefToObject(list))
+JSON.stringify(windows.filter(w => w.kCGWindowOwnerName === 'Simulator' && w.kCGWindowLayer === 0)
+  .map(w => w.kCGWindowName || null))
+`
+
+export function markBackgroundSimulators(devices, titles) {
+  if (!Array.isArray(titles) || titles.some(title => !title)) return devices
+  const visible = devices.filter(device => {
+    const name = device.name.slice(0, -4)
+    return titles.some(title => title === name || title.startsWith(name + ' (') || title.startsWith(name + ' – '))
+  })
+  if (titles.length && !visible.length) return devices
+  return devices.map(device => visible.includes(device) ? device : { ...device, background: true })
+}
+
 export async function simulatorDevices() {
   if (process.platform !== 'darwin' || !executable(XCRUN)) return []
   try {
     const { stdout } = await command(XCRUN, ['simctl', 'list', 'devices', 'booted', '--json'], { timeout: 3000 })
-    return bootedIosSimulators(JSON.parse(stdout))
+    const devices = bootedIosSimulators(JSON.parse(stdout))
+    if (!devices.length) return devices
+    const titles = await command('/usr/bin/osascript', ['-l', 'JavaScript', '-e', simulatorWindows], { timeout: 1000 })
+      .then(result => JSON.parse(result.stdout)).catch(() => undefined)
+    return markBackgroundSimulators(devices, titles)
   } catch {
     // Macs without a configured Xcode or runtime can still use physical devices.
     return []
@@ -105,6 +130,7 @@ export async function simulatorCapabilities(config = {}, { target: requestedTarg
     serial: device.serial,
     name: device.name,
     version: device.version,
+    background: device.background,
     state: device.state,
   }))
   const selected = (requestedTarget && targets.find(entry => entry.serial === requestedTarget)) || targets[0]

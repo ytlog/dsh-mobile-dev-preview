@@ -87,11 +87,17 @@ export function createMobileHost(config = {}) {
     ]
     const results = await Promise.allSettled(sources.map(([, promise]) => promise))
     const devices = results.flatMap(result => result.status === 'fulfilled' ? result.value : [])
-    for (const serial of Object.keys(config.wdaTargets)) {
-      if (!devices.some(device => device.id === 'ios:' + serial)) {
-        devices.push({ id: 'ios:' + serial, serial, name: 'iPhone · WDA', platform: 'ios', state: 'device' })
+    const wdaDevices = await Promise.all(Object.entries(config.wdaTargets).map(async ([serial, target]) => {
+      if (devices.some(device => device.id === 'ios:' + serial)) return []
+      try {
+        const probe = await startWda(target, AbortSignal.timeout(1200))
+        probe.close()
+        return [{ id: 'ios:' + serial, serial, name: 'iPhone · WDA', platform: 'ios', state: 'device' }]
+      } catch {
+        return []
       }
-    }
+    }))
+    devices.push(...wdaDevices.flat())
     return {
       devices,
       errors: results.flatMap((result, index) => result.status === 'rejected'

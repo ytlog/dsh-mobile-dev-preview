@@ -4,12 +4,14 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { iphoneDevices, mergePhones, startIphone, xcodePhones } from '../src/ios.js'
+import { markBackgroundSimulators } from '../src/simulator.js'
+import { defaultT, displayDeviceName } from '../src/client/locales.js'
+import { connectedPhones, iphoneDevices, mergePhones, startIphone, xcodePhones } from '../src/ios.js'
 
 test('Xcode excludes simulators, Macs and unavailable phones and enriches USB results', () => {
   const phone = { simulator: false, available: true, platform: 'com.apple.platform.iphoneos',
     identifier: 'AB-CD', name: 'Test', operatingSystemVersion: '27.2 (build)', interface: 'usb' }
-  const entries = xcodePhones([phone, { ...phone, simulator: true }, { ...phone, available: false },
+  const entries = xcodePhones([phone, { ...phone, interface: 'network' }, { ...phone, simulator: true }, { ...phone, available: false },
     { ...phone, platform: 'com.apple.platform.macosx' }])
   assert.equal(entries.length, 1)
   assert.deepEqual(mergePhones([['abcd'], entries, ['AB-CD']]), [
@@ -123,3 +125,26 @@ exec python3 -I -B "${fixture}" "$@"
       }
     }
   })
+
+test('a successful empty USB scan overrides stale Xcode and go-ios entries', () => {
+  const cached = [{ Identifier: 'AB-CD', DeviceName: 'iPhone 18', ConnectionType: 'USB' }]
+  assert.deepEqual(connectedPhones([], cached, ['abcd']), [])
+  assert.deepEqual(connectedPhones(undefined, [], ['abcd']), [])
+  assert.equal(connectedPhones(undefined, cached)[0].serial, 'AB-CD')
+  assert.equal(connectedPhones(undefined, undefined, ['abcd'])[0].serial, 'abcd')
+  const current = connectedPhones(['abcd'], [...cached, 'obsolete'])
+  assert.equal(current.length, 1)
+  assert.equal(current[0].name, 'iPhone 18')
+})
+
+test('booted simulators remain selectable when their windows close', () => {
+  const devices = ['One', 'Two'].map(name => ({ name: name + ' 模拟器', simulator: true, state: 'device' }))
+  const closed = markBackgroundSimulators(devices, [])
+  assert.ok(closed.every(device => device.background && device.state === 'device'))
+  assert.equal(displayDeviceName(closed[0], defaultT), 'One 模拟器（后台运行）')
+  const mixed = markBackgroundSimulators(devices, ['One (18.6)'])
+  assert.equal(mixed[0].background, undefined)
+  assert.equal(mixed[1].background, true)
+  assert.deepEqual(markBackgroundSimulators(devices, [null]), devices)
+  assert.deepEqual(markBackgroundSimulators(devices, undefined), devices)
+})

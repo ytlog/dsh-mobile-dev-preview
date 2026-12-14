@@ -285,6 +285,7 @@ var zh = {
   "shortcut.openTitle": "\u6253\u5F00\u8BBE\u5907\u9884\u89C8",
   "device.select": "\u9009\u62E9\u624B\u673A",
   "device.disconnected": "\u624B\u673A\u5DF2\u65AD\u5F00",
+  "device.background": "{name}\uFF08\u540E\u53F0\u8FD0\u884C\uFF09",
   "device.tail": " \xB7 \u5C3E\u53F7 ",
   "device.tailLabel": "{system} \xB7 \u5C3E\u53F7 {tail}",
   "device.simulatorName": "{name} \u6A21\u62DF\u5668",
@@ -506,6 +507,7 @@ var en = {
   "shortcut.openTitle": "Open Device Preview",
   "device.select": "Select device",
   "device.disconnected": "Device disconnected",
+  "device.background": "{name} (background)",
   "device.tail": " \xB7 #",
   "device.tailLabel": "{system} \xB7 #{tail}",
   "device.simulatorName": "{name} Simulator",
@@ -841,7 +843,8 @@ var defaultT = createTranslator(zh);
 function displayDeviceName(device, t = defaultT) {
   if (!device) return "";
   if (device.simulator && device.name.endsWith(" \u6A21\u62DF\u5668")) {
-    return t("device.simulatorName", { name: device.name.slice(0, -4) });
+    const name2 = t("device.simulatorName", { name: device.name.slice(0, -4) });
+    return device.background ? t("device.background", { name: name2 }) : name2;
   }
   return device.name;
 }
@@ -3007,14 +3010,27 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   const nextMarkId = (0, import_react7.useRef)(1);
   const inserting = (0, import_react7.useRef)(false);
   const checkedEnvironment = (0, import_react7.useRef)(false);
+  const inventoryRequest = (0, import_react7.useRef)(0);
+  const missingDevice = (0, import_react7.useRef)(null);
   async function refresh(signal) {
+    const requestId = ++inventoryRequest.current;
+    const current = operation.current;
     try {
       const result = await json("/devices", { signal }, tRef.current);
-      if (signal?.aborted) return;
+      if (signal?.aborted || requestId !== inventoryRequest.current) return;
       setInventory(result);
-      setChoice((previous) => previous || result.devices.find((device) => device.state === "device")?.id || "");
+      const active = current?.info && current === operation.current && current.device.platform === "ios";
+      const missing = active && !result.errors.some((error2) => error2.startsWith("iPhone \xB7")) && !result.devices.some((device) => device.id === current.device.id);
+      if (missing && missingDevice.current === current && !draftActive.current) {
+        void stop();
+        notice(tRef.current("device.disconnected"));
+      }
+      missingDevice.current = missing ? current : null;
+      if (!operation.current && !draftActive.current) {
+        setChoice((previous) => result.devices.some((device) => device.id === previous) ? previous : result.devices.find((device) => device.state === "device")?.id || "");
+      }
     } catch (failure) {
-      if (!signal?.aborted) setError(failure.message);
+      if (!signal?.aborted && requestId === inventoryRequest.current) setError(failure.message);
     }
   }
   async function checkEnvironment(signal, showWhenNeeded = false, options = {}) {
@@ -3073,14 +3089,24 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   (0, import_react7.useEffect)(() => {
     if (!tab.visible) return;
     const abort = new AbortController();
-    void refresh(abort.signal);
-    const interval = connected ? 15e3 : 3500;
-    const timer = setInterval(() => void refresh(abort.signal), interval);
+    let timer;
+    async function poll() {
+      await refresh(abort.signal);
+      if (!abort.signal.aborted) timer = setTimeout(poll, 3e3);
+    }
+    void poll();
     return () => {
       abort.abort();
-      clearInterval(timer);
+      clearTimeout(timer);
     };
-  }, [tab.visible, !!connected]);
+  }, [tab.visible, connected?.id]);
+  const simulatorInventory = inventory.devices.filter((device) => device.simulator).map((device) => [device.serial, device.background]).join("|");
+  (0, import_react7.useEffect)(() => {
+    if (!tab.visible || !setupOpen || setupRunning) return;
+    const abort = new AbortController();
+    void checkEnvironment(abort.signal);
+    return () => abort.abort();
+  }, [tab.visible, setupOpen, simulatorInventory]);
   function notice(message) {
     setStatus(message);
     setError("");
@@ -3687,10 +3713,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       "aria-expanded": setupOpen,
       onClick: () => {
         setSetupOpen(!setupOpen);
-        if (!setupOpen) {
-          setSetupError("");
-          void checkEnvironment();
-        }
+        if (!setupOpen) setSetupError("");
       }
     }
   ), connected && /* @__PURE__ */ import_react7.default.createElement(

@@ -260,14 +260,31 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   const inserting = useRef(false)
   const checkedEnvironment = useRef(false)
 
+  const inventoryRequest = useRef(0)
+  const missingDevice = useRef(null)
+
   async function refresh(signal) {
+    const requestId = ++inventoryRequest.current
+    const current = operation.current
     try {
       const result = await json('/devices', { signal }, tRef.current)
-      if (signal?.aborted) return
+      if (signal?.aborted || requestId !== inventoryRequest.current) return
       setInventory(result)
-      setChoice(previous => previous || result.devices.find(device => device.state === 'device')?.id || '')
+      const active = current?.info && current === operation.current && current.device.platform === 'ios'
+      const missing = active && !result.errors.some(error => error.startsWith('iPhone ·')) &&
+        !result.devices.some(device => device.id === current.device.id)
+      // Avoid closing a working preview on a single transient discovery failure.
+      if (missing && missingDevice.current === current && !draftActive.current) {
+        void stop()
+        notice(tRef.current('device.disconnected'))
+      }
+      missingDevice.current = missing ? current : null
+      if (!operation.current && !draftActive.current) {
+        setChoice(previous => result.devices.some(device => device.id === previous)
+          ? previous : result.devices.find(device => device.state === 'device')?.id || '')
+      }
     } catch (failure) {
-      if (!signal?.aborted) setError(failure.message)
+      if (!signal?.aborted && requestId === inventoryRequest.current) setError(failure.message)
     }
   }
 
@@ -326,11 +343,23 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   useEffect(() => {
     if (!tab.visible) return
     const abort = new AbortController()
-    void refresh(abort.signal)
-    const interval = connected ? 15000 : 3500
-    const timer = setInterval(() => void refresh(abort.signal), interval)
-    return () => { abort.abort(); clearInterval(timer) }
-  }, [tab.visible, !!connected])
+    let timer
+    async function poll() {
+      await refresh(abort.signal)
+      if (!abort.signal.aborted) timer = setTimeout(poll, 3000)
+    }
+    void poll()
+    return () => { abort.abort(); clearTimeout(timer) }
+  }, [tab.visible, connected?.id])
+
+  const simulatorInventory = inventory.devices.filter(device => device.simulator)
+    .map(device => [device.serial, device.background]).join('|')
+  useEffect(() => {
+    if (!tab.visible || !setupOpen || setupRunning) return
+    const abort = new AbortController()
+    void checkEnvironment(abort.signal)
+    return () => abort.abort()
+  }, [tab.visible, setupOpen, simulatorInventory])
 
   function notice(message) { setStatus(message); setError('') }
 
@@ -950,7 +979,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       <ToolButton label={t('toolbar.setup')} icon={<SettingsIcon size={15} />} aria-expanded={setupOpen}
         onClick={() => {
           setSetupOpen(!setupOpen)
-          if (!setupOpen) { setSetupError(''); void checkEnvironment() }
+          if (!setupOpen) setSetupError('')
         }} />
       {connected && <Button size="sm" className="mdp-disconnect" disabled={busy}
         onClick={async () => { await stop(); notice(t('toolbar.disconnectedNotice')) }}>{t('toolbar.disconnect')}</Button>}

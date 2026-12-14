@@ -8,6 +8,7 @@ export const zh = {
 
   'device.select': '选择手机',
   'device.disconnected': '手机已断开',
+  'device.background': '{name}（后台运行）',
   'device.tail': ' · 尾号 ',
   'device.tailLabel': '{system} · 尾号 {tail}',
   'device.simulatorName': '{name} 模拟器',
@@ -246,6 +247,7 @@ export const en = {
 
   'device.select': 'Select device',
   'device.disconnected': 'Device disconnected',
+  'device.background': '{name} (background)',
   'device.tail': ' · #',
   'device.tailLabel': '{system} · #{tail}',
   'device.simulatorName': '{name} Simulator',
@@ -601,7 +603,8 @@ export const defaultT = createTranslator(zh)
 export function displayDeviceName(device, t = defaultT) {
   if (!device) return ''
   if (device.simulator && device.name.endsWith(' 模拟器')) {
-    return t('device.simulatorName', { name: device.name.slice(0, -4) })
+    const name = t('device.simulatorName', { name: device.name.slice(0, -4) })
+    return device.background ? t('device.background', { name }) : name
   }
   return device.name
 }

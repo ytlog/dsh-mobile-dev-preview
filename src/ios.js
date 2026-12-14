@@ -11,10 +11,10 @@ import { childProcess, command, ffmpegPath, goIosPath, iosTool, sleep } from './
 
 export function xcodePhones(entries) {
   return entries.filter(item => item.simulator === false && item.platform === 'com.apple.platform.iphoneos' &&
-    item.available !== false && !item.ignored).map(item => ({
+    item.available === true && item.interface === 'usb' && !item.ignored).map(item => ({
     Identifier: item.identifier, DeviceName: item.name || item.modelName,
     ProductVersion: item.operatingSystemVersion?.split(' ')[0],
-    ConnectionType: item.interface === 'usb' ? 'USB' : 'Network',
+    ConnectionType: 'USB',
   }))
 }
 
@@ -36,39 +36,43 @@ export function mergePhones(sources) {
   return [...phones.values()].map(phone => ({ ...phone, name: phone.name || 'iPhone' }))
 }
 
+// USB inventory decides presence. Xcode may keep paired Wi-Fi devices after
+// unplugging, and go-ios list does not distinguish the transport.
+export function connectedPhones(usb, xcode, goIos) {
+  if (usb === undefined) return mergePhones([xcode ?? goIos ?? []])
+  const connected = new Set(mergePhones([usb]).map(phone => phone.id))
+  return mergePhones([usb, xcode ?? []]).filter(phone => connected.has(phone.id))
+}
+
 export async function iphoneDevices(config, signal) {
   const tool = iosTool(config)
   const ios = goIosPath(config)
-  const sources = []
-  if (tool) {
-    const list = async extra => {
-      const { stdout } = await command(tool.file, tool.prefix.concat(['usbmux', 'list', '--usb', ...extra]),
-        { signal, timeout: 3000 })
-      return JSON.parse(stdout).map(item => ({
-        ...(typeof item === 'string' ? { Identifier: item } : item), ConnectionType: 'USB',
-      }))
-    }
-    // A locked or unpaired device can fail the entire lockdown metadata query.
-    sources.push(list([]).catch(() => {
-      signal?.throwIfAborted()
-      return list(['--simple'])
+  const list = async extra => {
+    const { stdout } = await command(tool.file, tool.prefix.concat(['usbmux', 'list', '--usb', ...extra]),
+      { signal, timeout: 3000 })
+    return JSON.parse(stdout).map(item => ({
+      ...(typeof item === 'string' ? { Identifier: item } : item), ConnectionType: 'USB',
     }))
   }
-  if (process.platform === 'darwin') {
-    sources.push(command('/usr/bin/xcrun', ['xcdevice', 'list', '--timeout', '1'], { signal, timeout: 3000 })
-      .then(({ stdout }) => xcodePhones(JSON.parse(stdout))))
-  }
-  if (ios) {
-    sources.push(command(ios, ['list'], { signal, timeout: 3000 })
-      .then(({ stdout }) => JSON.parse(stdout).deviceList || []))
-  }
-  const results = await Promise.allSettled(sources)
+  const sources = [
+    tool ? list([]).catch(() => {
+      signal?.throwIfAborted()
+      return list(['--simple'])
+    }) : undefined,
+    process.platform === 'darwin'
+      ? command('/usr/bin/xcrun', ['xcdevice', 'list', '--timeout', '1'], { signal, timeout: 3000 })
+        .then(({ stdout }) => xcodePhones(JSON.parse(stdout)))
+      : undefined,
+  ]
+  const [usb, xcode] = await Promise.allSettled(sources)
   signal?.throwIfAborted()
-  const devices = mergePhones(results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []))
-  if (!devices.length && results[0]?.status === 'rejected' && (tool || process.platform !== 'darwin')) {
-    throw results[0].reason
+  if (usb.value !== undefined || xcode.value !== undefined) return connectedPhones(usb.value, xcode.value)
+  if (ios) {
+    const { stdout } = await command(ios, ['list'], { signal, timeout: 3000 })
+    return connectedPhones(undefined, undefined, JSON.parse(stdout).deviceList)
   }
-  return devices
+  if (usb.status === 'rejected') throw usb.reason
+  return []
 }
 
 async function freePort() {
