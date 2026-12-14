@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1
+
+- Discover physical iPhones through Xcode, pymobiledevice3 and go-ios. Merge duplicate devices and retry with USB serials when device metadata is unavailable.
+- Support iPhone screenshots through pymobiledevice3 with go-ios as a fallback. Allow more time for CoreDevice to start.
+- Enable native touch, keys and text paste on supported iOS Simulator runtimes without installing AXe. AXe remains available for UI snapping and input fallback.
+- Reduce simulator video traffic by encoding changes between frames and limiting redundant keyframes.
+
 ## 0.1.0
 
 First stable release for **Android**, **iOS Simulator**, **iPhone (iOS 27+)**, and **HarmonyOS** across **macOS**, **Windows**, and **Ubuntu Linux**.

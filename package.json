@@ -1,13 +1,26 @@
 {
   "name": "dsh-mobile-dev-preview",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Preview Android, iOS, and HarmonyOS screens in the DeepSeek Harness sidebar, control supported devices, and attach annotated screenshots to your draft.",
   "author": "ytlog",
   "license": "MIT",
   "homepage": "https://github.com/ytlog/mobile-dev-preview#readme",
-  "repository": { "type": "git", "url": "git+https://github.com/ytlog/mobile-dev-preview.git" },
-  "bugs": { "url": "https://github.com/ytlog/mobile-dev-preview/issues" },
-  "keywords": ["dsh-plugin", "deepseek-harness", "android", "ios", "harmonyos", "scrcpy", "ui-debugging"],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ytlog/mobile-dev-preview.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ytlog/mobile-dev-preview/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "android",
+    "ios",
+    "harmonyos",
+    "scrcpy",
+    "ui-debugging"
+  ],
   "icon": "./assets/icon.svg",
   "type": "module",
   "main": "./src/host.js",
@@ -17,13 +30,35 @@
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
   },
-  "files": ["src", "dist/client.js", "cordis.patch.yml", "assets/icon.svg", "assets/screenshots/*-annotation-*.png", "locale/*.json", "README.md", "README.zh-CN.md", "CHANGELOG.md", "THIRD_PARTY_NOTICES.md", "docs/advanced.md", "docs/advanced.zh-CN.md", "docs/releasing.md"],
+  "files": [
+    "src",
+    "dist/client.js",
+    "cordis.patch.yml",
+    "assets/icon.svg",
+    "assets/screenshots/*-annotation-*.png",
+    "locale/*.json",
+    "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "THIRD_PARTY_NOTICES.md",
+    "docs/advanced.md",
+    "docs/advanced.zh-CN.md",
+    "docs/releasing.md"
+  ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
-      "external": ["react", "@deepseek-ai/dsh-client-ui-primitives"],
-      "inject": ["@deepseek-ai/dsh-client-ui-sidebar-right", "@deepseek-ai/dsh-client-ui-conversation"]
+      "external": [
+        "react",
+        "@deepseek-ai/dsh-client-ui-primitives"
+      ],
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
     }
   },
   "scripts": {
@@ -32,5 +67,7 @@
     "release:pack": "npm test && node scripts/package-release.mjs",
     "prepack": "npm run build"
   },
-  "devDependencies": { "esbuild": "^0.27.0" }
+  "devDependencies": {
+    "esbuild": "^0.27.0"
+  }
 }
