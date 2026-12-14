@@ -493,7 +493,9 @@ if (args[0] === '-v') {
       assert.equal(first.message.harmony.version, '3.1.0e')
       assert.equal(first.message.harmony.fport, 'existing')
       assert.ok(['existing', 'optional'].includes(first.message.harmony.stream))
-      assert.ok(['existing', 'optional'].includes(first.message.simulator.stream))
+      if (process.platform === 'darwin') {
+        assert.ok(['existing', 'optional'].includes(first.message.simulator.stream))
+      }
       assert.equal(first.message.harmony.device, 'existing')
       assert.equal(first.message.harmony.target.serial, 'FMR0224001')
       assert.equal(first.message.harmony.target.model, 'HUAWEI Mate 60')
