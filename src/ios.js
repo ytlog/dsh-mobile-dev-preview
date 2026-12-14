@@ -6,24 +6,66 @@ import { join } from 'node:path'
 import { iphoneButtons } from './device-commands.js'
 import { childProcess, command, ffmpegPath, goIosPath, iosTool, sleep } from './process.js'
 
+export function xcodePhones(entries) {
+  return entries.filter(item => item.simulator === false && item.platform === 'com.apple.platform.iphoneos' &&
+    item.available !== false && !item.ignored).map(item => ({
+    Identifier: item.identifier, DeviceName: item.name || item.modelName,
+    ProductVersion: item.operatingSystemVersion?.split(' ')[0],
+    ConnectionType: item.interface === 'usb' ? 'USB' : 'Network',
+  }))
+}
+
+export function mergePhones(sources) {
+  const phones = new Map()
+  for (const source of sources) {
+    for (const entry of source) {
+      const info = typeof entry === 'string' ? { Identifier: entry } : entry
+      const serial = info?.UniqueDeviceID || info?.Identifier || info?.UDID
+      if (typeof serial !== 'string' || !/^[a-z0-9-]+$/i.test(serial)) continue
+      const key = serial.toLowerCase().replaceAll('-', '')
+      const phone = phones.get(key) || { id: 'ios:' + serial, serial, platform: 'ios', state: 'device' }
+      phone.name ||= info.DeviceName || info.ProductType
+      phone.version ||= info.ProductVersion
+      if (info.ConnectionType === 'USB') phone.usb = true
+      phones.set(key, phone)
+    }
+  }
+  return [...phones.values()].map(phone => ({ ...phone, name: phone.name || 'iPhone' }))
+}
+
 export async function iphoneDevices(config, signal) {
   const tool = iosTool(config)
-  if (tool) {
-    const { stdout } = await command(tool.file, tool.prefix.concat(['usbmux', 'list', '--usb']), { signal })
-    return JSON.parse(stdout).flatMap(info => {
-      const serial = info.Identifier || info.UniqueDeviceID || info.UDID
-      if (typeof serial !== 'string') return []
-      return [{ id: 'ios:' + serial, serial, name: info.DeviceName || info.ProductType || 'iPhone',
-        version: info.ProductVersion, platform: 'ios', state: 'device', usb: true }]
-    })
-  }
   const ios = goIosPath(config)
-  if (!ios) return []
-  const { stdout } = await command(ios, ['list'], { signal })
-  const devices = JSON.parse(stdout).deviceList || []
-  return devices.filter(serial => typeof serial === 'string').map(serial => ({
-    id: 'ios:' + serial, serial, name: 'iPhone', platform: 'ios', state: 'device',
-  }))
+  const sources = []
+  if (tool) {
+    const list = async extra => {
+      const { stdout } = await command(tool.file, tool.prefix.concat(['usbmux', 'list', '--usb', ...extra]),
+        { signal, timeout: 3000 })
+      return JSON.parse(stdout).map(item => ({
+        ...(typeof item === 'string' ? { Identifier: item } : item), ConnectionType: 'USB',
+      }))
+    }
+    // A locked or unpaired device can fail the entire lockdown metadata query.
+    sources.push(list([]).catch(() => {
+      signal?.throwIfAborted()
+      return list(['--simple'])
+    }))
+  }
+  if (process.platform === 'darwin') {
+    sources.push(command('/usr/bin/xcrun', ['xcdevice', 'list', '--timeout', '1'], { signal, timeout: 3000 })
+      .then(({ stdout }) => xcodePhones(JSON.parse(stdout))))
+  }
+  if (ios) {
+    sources.push(command(ios, ['list'], { signal, timeout: 3000 })
+      .then(({ stdout }) => JSON.parse(stdout).deviceList || []))
+  }
+  const results = await Promise.allSettled(sources)
+  signal?.throwIfAborted()
+  const devices = mergePhones(results.flatMap(result => result.status === 'fulfilled' ? [result.value] : []))
+  if (!devices.length && results[0]?.status === 'rejected' && (tool || process.platform !== 'darwin')) {
+    throw results[0].reason
+  }
+  return devices
 }
 
 async function freePort() {
@@ -39,10 +81,21 @@ async function freePort() {
 
 export async function iphoneScreenshot(device, config, signal) {
   const ios = goIosPath(config)
-  if (!ios) throw new Error('截图需要 go-ios。请在「环境配置」中安装。')
+  const tool = iosTool(config)
+  if (!ios && !tool) throw new Error('请在「环境配置」中安装 iPhone 预览工具。')
   const directory = await mkdtemp(join(tmpdir(), 'dsh-mobile-'))
   try {
     const path = join(directory, 'frame.png')
+    if (tool) {
+      try {
+        await command(tool.file, tool.prefix.concat(['developer', 'dvt', 'screenshot', '--udid', device.serial, path]),
+          { signal, timeout: 15000 })
+        return await readFile(path)
+      } catch (error) {
+        signal?.throwIfAborted()
+        if (!ios) throw new Error('iPhone 截图失败，请检查信任、开发者模式和开发者镜像。', { cause: error })
+      }
+    }
     await command(ios, ['screenshot', '--udid=' + device.serial, '--output=' + path], { signal })
     return await readFile(path)
   } finally {
@@ -53,6 +106,7 @@ export async function iphoneScreenshot(device, config, signal) {
 export async function startIphone(device, config, signal) {
   const tool = iosTool(config)
   if (!tool || (device.version && Number(device.version.split('.')[0]) < 27)) {
+    if (!tool && !goIosPath(config)) throw new Error('请在「环境配置」中安装 iPhone 预览工具。')
     return {
       mode: 'snapshot',
       screenshot: requestSignal => iphoneScreenshot(device, config, requestSignal),
@@ -73,7 +127,7 @@ export async function startIphone(device, config, signal) {
     headers: { Authorization: authorization, ...options.headers },
   })
   try {
-    const deadline = Date.now() + 12000
+    const deadline = Date.now() + 25000
     let ready = false
     while (Date.now() < deadline && !processHandle.ended) {
       signal.throwIfAborted()

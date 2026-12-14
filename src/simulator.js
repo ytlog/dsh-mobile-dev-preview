@@ -134,6 +134,8 @@ export async function simulatorCapabilities(config = {}, { target: requestedTarg
       details: {},
     }
   }
+  const native = axe ? null : await startNativeInput(selected.serial, config, signal)
+  native?.close()
   let points
   if (axe) {
     try {
@@ -154,7 +156,7 @@ export async function simulatorCapabilities(config = {}, { target: requestedTarg
     targets,
     capabilities: {
       snapshot: 'existing',
-      input: axe ? 'existing' : 'optional',
+      input: axe || native ? 'existing' : 'optional',
       layout: axe ? 'existing' : 'optional',
       files: 'existing',
     },
@@ -446,6 +448,69 @@ async function startAxeServe(axe, serial, signal) {
   }
 }
 
+// Keep native HID separate from the encoder. A missing runtime service should
+// only disable native input, never interrupt an otherwise usable video stream.
+async function startNativeInput(serial, config, signal) {
+  if (process.platform !== 'darwin' || config.simulatorStream === false) return null
+  const binary = await ensureSimStreamBinary(config, signal)
+  if (!binary) return null
+  signal?.throwIfAborted()
+  const child = spawn(binary, [serial, '--input'], { stdio: ['pipe', 'pipe', 'ignore'] })
+  const close = () => child.kill()
+  signal?.addEventListener('abort', close, { once: true })
+  child.once('close', () => signal?.removeEventListener('abort', close))
+  child.stdin.on('error', close)
+  const ready = await new Promise(resolve => {
+    const timer = setTimeout(() => done(false), 1800)
+    const cancel = () => done(false)
+    function done(ok) {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', cancel)
+      resolve(ok)
+    }
+    signal?.addEventListener('abort', cancel, { once: true })
+    child.once('error', cancel)
+    child.once('close', cancel)
+    child.stdout.once('data', chunk => done(chunk.toString().trim() === 'ready'))
+  })
+  if (!ready) {
+    close()
+    return null
+  }
+
+  function write(line) {
+    if (!child.stdin.writable) throw new Error('模拟器输入服务已断开，请重新连接。')
+    return new Promise((resolve, reject) => {
+      child.stdin.write(line + '\n', error => error ? reject(error) : resolve())
+    })
+  }
+
+  return {
+    close,
+    get alive() { return child.stdin.writable },
+    async input(value) {
+      if (value.kind === 'pointer') {
+        return write(`touch ${value.phase === 'up' ? 2 : 1} ${clampPoint(value.x, 65535)} ${clampPoint(value.y, 65535)}`)
+      }
+      if (value.kind === 'text') {
+        const text = value.text.replaceAll('\0', '')
+        if (!text) return
+        await pbcopy(serial, text, signal)
+        return write('key 1 227\nkey 1 25\nkey 2 25\nkey 2 227')
+      }
+      const button = value.key === 'Home' ? 64 : value.key === 'Lock' ? 48 : undefined
+      if (button) {
+        await write('button 1 ' + button)
+        await new Promise(resolve => setTimeout(resolve, 60))
+        return write('button 2 ' + button)
+      }
+      if (!Object.hasOwn(SIMULATOR_KEYS, value.key)) throw new Error('该按键不受支持。')
+      const code = SIMULATOR_KEYS[value.key]
+      return write(`key 1 ${code}\nkey 2 ${code}`)
+    },
+  }
+}
+
 export async function startSimulator(device, config = {}, signal) {
   const axe = axePath(config)
   let activeDown
@@ -453,9 +518,10 @@ export async function startSimulator(device, config = {}, signal) {
   let cachedScreen
   let closed = false
 
-  const [stream, initialServe] = await Promise.all([
+  const [stream, initialServe, native] = await Promise.all([
     startSimulatorStream(device.serial, config, signal),
     axe ? startAxeServe(axe, device.serial, signal) : null,
+    startNativeInput(device.serial, config, signal),
   ])
   let serve = initialServe
   const supportsServe = !!initialServe
@@ -520,6 +586,7 @@ export async function startSimulator(device, config = {}, signal) {
     activeDown = undefined
     activeTouch = undefined
     cachedScreen = undefined
+    native?.close()
     serve?.close()
     await stream?.close().catch(() => {})
   }
@@ -530,7 +597,7 @@ export async function startSimulator(device, config = {}, signal) {
     close,
   }
 
-  if (!axe) return base
+  if (!axe) return native ? { ...base, buttons: Object.keys(simulatorButtons), input: native.input } : base
 
   return {
     ...base,
@@ -574,6 +641,7 @@ export async function startSimulator(device, config = {}, signal) {
       }
     },
     async input(value) {
+      if (native?.alive && value.kind === 'pointer') return native.input(value)
       if (value.kind === 'pointer') {
         if (value.phase === 'down') {
           activeDown = { ...value, at: Date.now() }

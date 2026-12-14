@@ -1003,7 +1003,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
             <strong>{pending ? t('stage.connecting') : inventory.devices.length ? t('stage.readyTitle') : t('stage.emptyTitle')}</strong>
             {pending ? <span>{t('stage.waitingFrame')}</span> : selected?.state === 'device' ? <div className="mdp-connect-actions">
               <Button size="sm" variant="primary" aria-label={t('stage.connectAria')} onClick={() => connect(selected)}>{t('stage.connect')}</Button>
-              {selected.platform === 'ios' && !selected.simulator && inventory.tools.goIos && <Button size="sm" variant="outline"
+              {selected.platform === 'ios' && !selected.simulator && (inventory.tools.goIos || inventory.tools.iphone) && <Button size="sm" variant="outline"
                 onClick={() => connect(selected, true)}>{t('stage.snapshotOnly')}</Button>}
             </div> : <span>{t('stage.emptyHint')}</span>}
           </div>}

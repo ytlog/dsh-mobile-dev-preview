@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import { iphoneDevices, mergePhones, startIphone, xcodePhones } from '../src/ios.js'
+
+test('Xcode excludes simulators, Macs and unavailable phones and enriches USB results', () => {
+  const phone = { simulator: false, available: true, platform: 'com.apple.platform.iphoneos',
+    identifier: 'AB-CD', name: 'Test', operatingSystemVersion: '27.2 (build)', interface: 'usb' }
+  const entries = xcodePhones([phone, { ...phone, simulator: true }, { ...phone, available: false },
+    { ...phone, platform: 'com.apple.platform.macosx' }])
+  assert.equal(entries.length, 1)
+  assert.deepEqual(mergePhones([['abcd'], entries, ['AB-CD']]), [
+    { serial: 'abcd', id: 'ios:abcd', name: 'Test', platform: 'ios', state: 'device', version: '27.2', usb: true },
+  ])
+})
+
+test('failed lockdown metadata still lists USB serials and older iOS can use DVT screenshots',
+  { skip: process.platform === 'win32' }, async t => {
+    const toolsDir = await mkdtemp(join(tmpdir(), 'mdp-ios-'))
+    t.after(() => rm(toolsDir, { recursive: true, force: true }))
+    const pymobiledevice3Path = join(toolsDir, 'pmd')
+    await writeFile(pymobiledevice3Path, `#!${process.execPath}
+const args = process.argv.slice(2)
+if (args.join(' ') === 'usbmux list --usb --simple') console.log('["test-usb"]')
+else if (args.slice(0, 4).join(' ') === 'developer dvt screenshot --udid') {
+  if (args[4] !== 'test-usb') process.exit(1)
+  require('node:fs').writeFileSync(args[5], 'picture')
+} else process.exit(1)
+`, { mode: 0o700 })
+    const config = { toolsDir, pymobiledevice3Path }
+    const device = (await iphoneDevices(config)).find(item => item.serial === 'test-usb')
+    assert.equal(device.usb, true)
+    const session = await startIphone({ ...device, version: '26.1' }, config)
+    assert.equal(session.mode, 'snapshot')
+    assert.equal((await session.screenshot()).toString(), 'picture')
+  })
+
+test('CoreDevice opens the selected phone and delivers authenticated touch and video requests',
+  { skip: process.platform === 'win32' }, async t => {
+    const toolsDir = await mkdtemp(join(tmpdir(), 'mdp-coredevice-'))
+    t.after(() => rm(toolsDir, { recursive: true, force: true }))
+    const pymobiledevice3Path = join(toolsDir, 'pmd')
+    await writeFile(pymobiledevice3Path, `#!${process.execPath}
+const args = process.argv.slice(2)
+const option = name => args[args.indexOf(name) + 1]
+if (args.slice(0, 4).join(' ') !== 'developer core-device display serve-web' ||
+    option('--udid') !== 'phone-27' || option('--bind') !== '127.0.0.1') process.exit(1)
+let touch
+require('node:http').createServer(async (req, res) => {
+  if (req.headers.authorization !== 'Basic ' + Buffer.from('dsh:' + option('--password')).toString('base64')) {
+    res.writeHead(401).end()
+    return
+  }
+  if (req.url === '/touch') {
+    let body = ''
+    for await (const chunk of req) body += chunk
+    touch = JSON.parse(body)
+  }
+  res.end(req.url === '/stream.bin' ? JSON.stringify(touch) : 'ok')
+}).listen(Number(option('--http-port')), option('--bind'))
+`, { mode: 0o700 })
+    const session = await startIphone({ serial: 'phone-27', version: '27.2' },
+      { toolsDir, pymobiledevice3Path }, new AbortController().signal)
+    try {
+      assert.equal(session.mode, 'coredevice')
+      await session.input({ kind: 'pointer', phase: 'down', x: 0.5, y: 1 })
+      assert.deepEqual(await (await session.request('/stream.bin')).json(), { type: 'contact', x: 32768, y: 65535 })
+    } finally {
+      await session.close()
+    }
+  })

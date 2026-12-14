@@ -435,13 +435,14 @@ var zh = {
   "setup.simulatorStream": "\u5B9E\u65F6\u89C6\u9891\u6D41\uFF08CoreSimulator H.264\uFF09",
   "setup.simulatorAxe": "AXe \u4EA4\u4E92\u5DE5\u5177",
   "setup.simulatorSnapshot": "\u753B\u9762\u622A\u5C4F\uFF08simctl io screenshot\uFF09",
-  "setup.simulatorInput": "\u89E6\u63A7\u4E0E\u6309\u952E\uFF08axe tap / swipe / button\uFF09",
+  "setup.simulatorInput": "\u89E6\u63A7\u4E0E\u6309\u952E",
   "setup.simulatorLayout": "\u63A7\u4EF6\u6811\u5438\u9644\uFF08axe describe-ui\uFF09",
   "setup.simulatorFiles": "\u6A21\u62DF\u5668\u5A92\u4F53\u6587\u4EF6\uFF08simctl Media\uFF09",
   "setup.chooseSimulator": "\u9009\u62E9 iOS \u6A21\u62DF\u5668",
   "setup.simulatorMissingSimctl": "\u8BF7\u5148\u5728 Mac \u4E0A\u5B89\u88C5 Xcode \u53CA\u547D\u4EE4\u884C\u5DE5\u5177\uFF08xcode-select\uFF09\u3002",
   "setup.simulatorBootHint": "\u8BF7\u5728 Xcode \u6216 Simulator \u4E2D\u542F\u52A8\u4E00\u53F0 iOS \u6A21\u62DF\u5668\uFF0C\u7136\u540E\u70B9\u51FB\u300C\u91CD\u65B0\u68C0\u67E5\u300D\u3002",
   "setup.simulatorInstallAxeHint": "\u5DF2\u68C0\u6D4B\u5230 {device}\uFF08\u53EF\u622A\u56FE\u9884\u89C8\uFF09\u3002\u70B9\u51FB\u300C\u5B89\u88C5 AXe\u300D\u53EF\u5F00\u542F\u89E6\u63A7\u3001\u6309\u952E\u3001\u6587\u672C\u8F93\u5165\u4E0E\u63A7\u4EF6\u81EA\u52A8\u5438\u9644\u3002",
+  "setup.simulatorNative": "\u5DF2\u542F\u7528 {device} \u7684\u539F\u751F\u89E6\u63A7\u4E0E\u6309\u952E\u3002\u5B89\u88C5 AXe \u53EF\u989D\u5916\u542F\u7528\u63A7\u4EF6\u81EA\u52A8\u5438\u9644\u3002",
   "setup.simulatorDetected": "\u5DF2\u68C0\u6D4B\u6A21\u62DF\u5668\uFF1A{device}",
   "setup.harmonyTab": "\u9E3F\u8499",
   "setup.harmonyHdc": "HarmonyOS HDC",
@@ -652,13 +653,14 @@ var en = {
   "setup.simulatorStream": "Live video stream (CoreSimulator H.264)",
   "setup.simulatorAxe": "AXe interaction CLI",
   "setup.simulatorSnapshot": "Screen capture (simctl io screenshot)",
-  "setup.simulatorInput": "Touch & buttons (axe tap / swipe / button)",
+  "setup.simulatorInput": "Touch & buttons",
   "setup.simulatorLayout": "UI layout tree (axe describe-ui)",
   "setup.simulatorFiles": "Simulator Media (simctl Media)",
   "setup.chooseSimulator": "Select iOS Simulator",
   "setup.simulatorMissingSimctl": "Install Xcode and its command-line tools (xcode-select) on this Mac.",
   "setup.simulatorBootHint": "Boot an iOS Simulator in Xcode or Simulator, then click Recheck.",
   "setup.simulatorInstallAxeHint": "Detected {device} (screenshot preview ready). Click Install AXe to enable touch, keys, text input, and UI control snapping.",
+  "setup.simulatorNative": "Native touch and keys are ready on {device}. AXe adds UI control snapping.",
   "setup.simulatorDetected": "Detected simulator: {device}",
   "setup.harmonyTab": "HarmonyOS",
   "setup.harmonyHdc": "HarmonyOS HDC",
@@ -754,7 +756,9 @@ var HOST_ERROR_EN = Object.freeze({
   "\u6B63\u5728\u5904\u7406\u53E6\u4E00\u4E2A\u6587\u4EF6\u8BF7\u6C42\u3002": "Another file request is already in progress.",
   "\u8BBE\u5907\u8F93\u5165\u7E41\u5FD9\u3002": "Device input is busy.",
   "\u8BE5\u8BBE\u5907\u4E0D\u652F\u6301\u6B64\u64CD\u4F5C\u3002": "This device does not support that action.",
-  "\u622A\u56FE\u9700\u8981 go-ios\u3002\u8BF7\u5728\u300C\u73AF\u5883\u914D\u7F6E\u300D\u4E2D\u5B89\u88C5\u3002": "Screenshots require go-ios. Install it from Environment Setup.",
+  "\u8BF7\u5728\u300C\u73AF\u5883\u914D\u7F6E\u300D\u4E2D\u5B89\u88C5 iPhone \u9884\u89C8\u5DE5\u5177\u3002": "Install the iPhone preview tools in Environment Setup.",
+  "iPhone \u622A\u56FE\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u4FE1\u4EFB\u3001\u5F00\u53D1\u8005\u6A21\u5F0F\u548C\u5F00\u53D1\u8005\u955C\u50CF\u3002": "iPhone screenshot failed. Check trust, Developer Mode, and the developer image.",
+  "\u6A21\u62DF\u5668\u8F93\u5165\u670D\u52A1\u5DF2\u65AD\u5F00\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002": "Simulator input disconnected. Reconnect to the simulator.",
   "iPhone \u91C7\u96C6\u670D\u52A1\u542F\u52A8\u5931\u8D25\u3002\u8BF7\u68C0\u67E5\u5F00\u53D1\u8005\u6A21\u5F0F\u548C\u5F00\u53D1\u8005\u955C\u50CF\u3002": "Failed to start the iPhone capture service. Check Developer Mode and the developer image.",
   "iPhone \u65E0\u6CD5\u5904\u7406\u6B64\u8F93\u5165\u3002": "The iPhone could not handle that input.",
   "\u89C6\u9891\u6570\u636E\u957F\u5EA6\u65E0\u6548\u3002": "Invalid video packet length.",
@@ -1748,7 +1752,7 @@ function SetupPanel({
       t,
       action: !simulatorReport.canInstallAxe && simulatorReport.axe === "optional" ? /* @__PURE__ */ import_react6.default.createElement(Guide, { name: "axe" }, t("setup.download")) : null
     }
-  ), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorSnapshot"), status: simulatorReport.capabilities.snapshot, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorInput"), status: simulatorReport.capabilities.input, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorLayout"), status: simulatorReport.capabilities.layout, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorFiles"), status: simulatorReport.capabilities.files, t })), /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-status" }, simulatorReport.simctl === "missing" ? t("setup.simulatorMissingSimctl") : simulatorReport.device === "pending" ? t("setup.simulatorBootHint") : simulatorReport.axe === "optional" ? t("setup.simulatorInstallAxeHint", { device: simulatorDeviceLabel(simulatorReport.target, simulatorReport.details, t) }) : t("setup.simulatorDetected", { device: simulatorDeviceLabel(simulatorReport.target, simulatorReport.details, t) }))) : harmony && harmonyReport ? /* @__PURE__ */ import_react6.default.createElement(import_react6.default.Fragment, null, harmonyTargets.length > 1 && /* @__PURE__ */ import_react6.default.createElement("div", { className: "mdp-setup-actions" }, /* @__PURE__ */ import_react6.default.createElement(
+  ), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorSnapshot"), status: simulatorReport.capabilities.snapshot, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorInput"), status: simulatorReport.capabilities.input, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorLayout"), status: simulatorReport.capabilities.layout, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorFiles"), status: simulatorReport.capabilities.files, t })), /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-status" }, simulatorReport.simctl === "missing" ? t("setup.simulatorMissingSimctl") : simulatorReport.device === "pending" ? t("setup.simulatorBootHint") : simulatorReport.axe === "optional" ? t(simulatorReport.capabilities.input === "existing" ? "setup.simulatorNative" : "setup.simulatorInstallAxeHint", { device: simulatorDeviceLabel(simulatorReport.target, simulatorReport.details, t) }) : t("setup.simulatorDetected", { device: simulatorDeviceLabel(simulatorReport.target, simulatorReport.details, t) }))) : harmony && harmonyReport ? /* @__PURE__ */ import_react6.default.createElement(import_react6.default.Fragment, null, harmonyTargets.length > 1 && /* @__PURE__ */ import_react6.default.createElement("div", { className: "mdp-setup-actions" }, /* @__PURE__ */ import_react6.default.createElement(
     "select",
     {
       "aria-label": t("setup.chooseHarmony"),
@@ -3762,7 +3766,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       t,
       onClose: () => setFileSession(null)
     }
-  ), !marking && status && !pending && !error && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-notice mdp-status", role: "status" }, status), /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-workspace", "data-marking": marking }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-viewport", ref: viewport }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-stage", "aria-busy": pending }, !ready && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-placeholder" }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-placeholder-icon" }, pending ? /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.StateDot, { state: "ongoing", size: 21 }) : /* @__PURE__ */ import_react7.default.createElement(PreviewGlyph, { size: 24 })), /* @__PURE__ */ import_react7.default.createElement("strong", null, pending ? t("stage.connecting") : inventory.devices.length ? t("stage.readyTitle") : t("stage.emptyTitle")), pending ? /* @__PURE__ */ import_react7.default.createElement("span", null, t("stage.waitingFrame")) : selected?.state === "device" ? /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-connect-actions" }, /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { size: "sm", variant: "primary", "aria-label": t("stage.connectAria"), onClick: () => connect(selected) }, t("stage.connect")), selected.platform === "ios" && !selected.simulator && inventory.tools.goIos && /* @__PURE__ */ import_react7.default.createElement(
+  ), !marking && status && !pending && !error && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-notice mdp-status", role: "status" }, status), /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-workspace", "data-marking": marking }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-viewport", ref: viewport }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-stage", "aria-busy": pending }, !ready && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-placeholder" }, /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-placeholder-icon" }, pending ? /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.StateDot, { state: "ongoing", size: 21 }) : /* @__PURE__ */ import_react7.default.createElement(PreviewGlyph, { size: 24 })), /* @__PURE__ */ import_react7.default.createElement("strong", null, pending ? t("stage.connecting") : inventory.devices.length ? t("stage.readyTitle") : t("stage.emptyTitle")), pending ? /* @__PURE__ */ import_react7.default.createElement("span", null, t("stage.waitingFrame")) : selected?.state === "device" ? /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-connect-actions" }, /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.Button, { size: "sm", variant: "primary", "aria-label": t("stage.connectAria"), onClick: () => connect(selected) }, t("stage.connect")), selected.platform === "ios" && !selected.simulator && (inventory.tools.goIos || inventory.tools.iphone) && /* @__PURE__ */ import_react7.default.createElement(
     import_dsh_client_ui_primitives5.Button,
     {
       size: "sm",

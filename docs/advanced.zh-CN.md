@@ -29,13 +29,13 @@ dsh plugin --profile desktop add "/absolute/path/dsh-mobile-dev-preview-0.1.0.tg
 | --- | --- | --- |
 | B | 返回 | Android、HarmonyOS |
 | M、S | 分别对应菜单、最近任务 | Android |
-| H | 主屏幕 | Android、HarmonyOS、CoreDevice、WDA、iOS 模拟器（AXe） |
+| H | 主屏幕 | Android、HarmonyOS、CoreDevice、WDA、iOS 模拟器（原生输入或 AXe） |
 | ↓ / ↑ | 降低 / 提高音量 | Android、HarmonyOS、CoreDevice、WDA 真机 |
 | V | 切换扬声器静音 | Android、HarmonyOS |
 | P | 短按电源键，亮屏或熄屏 | Android、HarmonyOS |
-| L | 锁屏 | Android、CoreDevice、iOS 模拟器（AXe） |
+| L | 锁屏 | Android、CoreDevice、iOS 模拟器（原生输入或 AXe） |
 
-Android、HarmonyOS 与已安装 AXe 的 iOS 模拟器均支持文本粘贴和鼠标滚轮滑动，CoreDevice 支持实体键盘输入。[scrcpy 快捷键](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/shortcuts.md)
+Android、HarmonyOS 与支持原生输入或已安装 AXe 的 iOS 模拟器均支持文本粘贴和鼠标滚轮滑动，CoreDevice 支持实体键盘输入。[scrcpy 快捷键](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/shortcuts.md)
 
 ## 采集与文件
 
@@ -58,7 +58,7 @@ Android、iPhone、iOS 模拟器及实时推流模式的鸿蒙设备均使用实
 
 - **CoreDevice 实时预览**。插件通过 pymobiledevice3 `11.75.0+` 在 iOS 27+ 上获取 HEVC 画面并发送操作。信任电脑并打开开发者模式后，在「环境配置 → iPhone」点击 **安装 iPhone 工具**，再点击 **准备 iPhone** 挂载开发者镜像。安装工具时会按需配置独立的 Python。Windows 用户可点击 **打开 Apple Devices 安装页**。[pymobiledevice3 屏幕控制](https://doronz88.github.io/pymobiledevice3/latest/guides/screen-mirroring/)
 - **H.264 兼容模式**。桌面端无法解码 HEVC 时，在环境配置中点击 **安装 FFmpeg**，然后重连。若使用自行安装的版本，将 `DSH_MOBILE_FFMPEG` 指向支持 `libx264` 的可执行文件。[FFmpeg 下载](https://ffmpeg.org/download.html)
-- **单张截图**。旧版 iPhone 或实时画面不可用时，在环境配置中点击 **安装 go-ios**，再选择预览面板里的 **仅截图**。若使用自行安装的版本，可设置 `DSH_MOBILE_GO_IOS`。[go-ios 下载](https://github.com/danielpaulus/go-ios/releases)
+- **单张截图**。旧版 iPhone 或实时画面不可用时，选择预览面板里的 **仅截图**。优先使用 pymobiledevice3，失败时可回退至已安装的 go-ios。若使用自行安装的版本，可设置 `DSH_MOBILE_GO_IOS`。[go-ios 下载](https://github.com/danielpaulus/go-ios/releases)
 - **WebDriverAgent**。通过 `DSH_MOBILE_WDA_TARGETS` 配置设备 UDID、本机 HTTP 地址和已有会话 ID，可接入定时截图、点按和单指滑动。会话由原启动工具管理。
 - **iOS 模拟器**。已启动的模拟器未出现在 Harness 时，在 Mac 上运行 `xcrun simctl list devices booted` 检查 Xcode 和 iOS 运行时，再刷新设备列表。
 

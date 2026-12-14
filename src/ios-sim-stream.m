@@ -10,6 +10,8 @@
 #import <signal.h>
 #import <unistd.h>
 #import <errno.h>
+#import <xpc/xpc.h>
+#import <mach/mach.h>
 
 static const uint8_t kStartCode[4] = { 0x00, 0x00, 0x00, 0x01 };
 static const int kMaxDimension = 1440;
@@ -183,13 +185,13 @@ static void ensureEncoder(int w, int h) {
   }
   VTSessionSetProperty(g_vt, kVTCompressionPropertyKey_RealTime, kCFBooleanTrue);
   VTSessionSetProperty(g_vt, kVTCompressionPropertyKey_AllowFrameReordering, kCFBooleanFalse);
-  VTSessionSetProperty(g_vt, kVTCompressionPropertyKey_AllowTemporalCompression, kCFBooleanFalse);
+  VTSessionSetProperty(g_vt, kVTCompressionPropertyKey_AllowTemporalCompression, kCFBooleanTrue);
   VTSessionSetProperty(g_vt, kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_H264_ConstrainedBaseline_AutoLevel);
   int maxDelay = 1;
   CFNumberRef delayNum = CFNumberCreate(NULL, kCFNumberIntType, &maxDelay);
   VTSessionSetProperty(g_vt, kVTCompressionPropertyKey_MaxFrameDelayCount, delayNum);
   CFRelease(delayNum);
-  int maxKey = 1;
+  int maxKey = 30;
   CFNumberRef keyNum = CFNumberCreate(NULL, kCFNumberIntType, &maxKey);
   VTSessionSetProperty(g_vt, kVTCompressionPropertyKey_MaxKeyFrameInterval, keyNum);
   CFRelease(keyNum);
@@ -279,6 +281,98 @@ static id findActiveDisplayDescriptor(id device) {
   return fallback;
 }
 
+static const char *services[] = {
+  "com.apple.coredevice.feature.remote.universalhidservice",
+  "com.apple.coredevice.feature.remote.hid.button",
+  "com.apple.coredevice.feature.remote.hid.keyboard",
+};
+
+// Each helper owns one simulator's ports for its entire lifetime.
+static xpc_connection_t connectInput(id device, int index) {
+  xpc_endpoint_t (*endpoint)(mach_port_t) = dlsym(RTLD_DEFAULT, "xpc_endpoint_create_mach_port_4sim");
+  void (*enable)(xpc_connection_t) = dlsym(RTLD_DEFAULT, "xpc_connection_enable_sim2host_4sim");
+  SEL lookup = NSSelectorFromString(@"lookup:error:");
+  if (!endpoint || !enable || ![device respondsToSelector:lookup]) return nil;
+  NSError *err = nil;
+  mach_port_t port = ((mach_port_t (*)(id, SEL, id, NSError **))objc_msgSend)(
+    device, lookup, [NSString stringWithUTF8String:services[index]], &err);
+  if (!MACH_PORT_VALID(port)) return nil;
+  xpc_endpoint_t ep = endpoint(port);
+  if (!ep) return nil;
+  xpc_connection_t channel = xpc_connection_create_from_endpoint(ep);
+  if (!channel) return nil;
+  enable(channel);
+  xpc_connection_set_target_queue(channel, dispatch_get_global_queue(0, 0));
+  xpc_connection_set_event_handler(channel, ^(xpc_object_t event) {
+    if (xpc_get_type(event) == XPC_TYPE_ERROR) _exit(1);
+  });
+  xpc_connection_resume(channel);
+  return channel;
+}
+
+static xpc_object_t inputEvent(int index, xpc_object_t payload) {
+  xpc_object_t event = xpc_dictionary_create_empty();
+  xpc_dictionary_set_string(event, "featureIdentifier", services[index]);
+  xpc_dictionary_set_string(event, "messageType", index == 0 ? "Request" :
+    index == 1 ? "IndigoButtonEvent" : "IndigoKeyboardButtonEvent");
+  xpc_dictionary_set_value(event, "payload", payload);
+  return event;
+}
+
+static int runInput(id device) {
+  xpc_connection_t channels[3];
+  for (int i = 0; i < 3; i++) {
+    channels[i] = connectInput(device, i);
+    if (!channels[i]) return 1;
+  }
+  xpc_object_t query = xpc_dictionary_create_empty();
+  xpc_dictionary_set_value(query, "connectedServices", xpc_dictionary_create_empty());
+  xpc_object_t reply = xpc_connection_send_message_with_reply_sync(channels[0], inputEvent(0, query));
+  if (xpc_get_type(reply) != XPC_TYPE_DICTIONARY) return 1;
+  // Service 257 is the primary touchscreen. Unsupported runtimes use AXe.
+  xpc_object_t list = xpc_dictionary_get_array(reply, "connectedServices");
+  bool found = false;
+  if (list) {
+    for (size_t i = 0; i < xpc_array_get_count(list); i++) {
+      xpc_object_t service = xpc_array_get_dictionary(list, i);
+      if (service && xpc_dictionary_get_uint64(service, "_ServiceID") == 257) found = true;
+    }
+  }
+  if (!found) return 1;
+  puts("ready");
+  fflush(stdout);
+  char line[128];
+  while (fgets(line, sizeof(line), stdin)) {
+    @autoreleasepool {
+      unsigned phase, code, x, y;
+      int index;
+      xpc_object_t payload = xpc_dictionary_create_empty();
+      if (sscanf(line, "touch %u %u %u", &phase, &x, &y) == 3) {
+        index = 0;
+        // Main touchscreen report: one contact, five slots, 16-bit coordinates,
+        // contact identity 2 and a 48-bit monotonic timestamp (little endian).
+        uint8_t report[58] = {9, 1, 5, phase == 2 ? 2 : 0xc2, x, x >> 8, y, y >> 8};
+        report[40] = 2;
+        uint64_t time = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+        memcpy(report + 44, &time, 6);
+        xpc_object_t send = xpc_dictionary_create_empty();
+        xpc_dictionary_set_data(send, "_0", report, sizeof(report));
+        xpc_dictionary_set_uint64(send, "_1", 257);
+        xpc_dictionary_set_value(payload, "send", send);
+      } else {
+        if (sscanf(line, "button %u %u", &phase, &code) == 2) index = 1;
+        else if (sscanf(line, "key %u %u", &phase, &code) == 2) index = 2;
+        else return 1;
+        xpc_dictionary_set_uint64(payload, "usagePage", index == 1 ? 12 : 7);
+        xpc_dictionary_set_uint64(payload, "usageCode", code);
+        xpc_dictionary_set_uint64(payload, "state", phase);
+      }
+      xpc_connection_send_message(channels[index], inputEvent(index, payload));
+    }
+  }
+  return 0;
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     if (argc < 2) {
@@ -313,6 +407,7 @@ int main(int argc, char **argv) {
       return 1;
     }
 
+    if (argc == 3 && !strcmp(argv[2], "--input")) return runInput(device);
     id activeDesc = findActiveDisplayDescriptor(device);
     if (!activeDesc) {
       fprintf(stderr, "No active display port on %s\n", argv[1]);
@@ -340,8 +435,7 @@ int main(int argc, char **argv) {
                 g_surface = ref;
                 CFRetain(g_surface);
               }
-              encodeCurrentSurface(YES);
-              scheduleTrailingFlush(35);
+              scheduleEncode(NO);
             }
           });
         });

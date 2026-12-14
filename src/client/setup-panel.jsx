@@ -202,7 +202,7 @@ export function SetupPanel({ report, checking, running, error, notice, onCheck, 
         {simulatorReport.simctl === 'missing' ? t('setup.simulatorMissingSimctl')
           : simulatorReport.device === 'pending' ? t('setup.simulatorBootHint')
           : simulatorReport.axe === 'optional'
-            ? t('setup.simulatorInstallAxeHint', { device: simulatorDeviceLabel(simulatorReport.target, simulatorReport.details, t) })
+            ? t(simulatorReport.capabilities.input === 'existing' ? 'setup.simulatorNative' : 'setup.simulatorInstallAxeHint', { device: simulatorDeviceLabel(simulatorReport.target, simulatorReport.details, t) })
           : t('setup.simulatorDetected', { device: simulatorDeviceLabel(simulatorReport.target, simulatorReport.details, t) })}
       </p>
     </> : harmony && harmonyReport ? <>

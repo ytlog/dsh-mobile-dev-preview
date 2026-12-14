@@ -29,13 +29,13 @@ Open **Hardware buttons** in the preview to see the keys available for the conne
 | --- | --- | --- |
 | B | Back | Android, HarmonyOS |
 | M, S | Menu and recent apps, respectively | Android |
-| H | Home | Android, HarmonyOS, CoreDevice, WDA, iOS Simulator (AXe) |
+| H | Home | Android, HarmonyOS, CoreDevice, WDA, iOS Simulator (native input or AXe) |
 | ↓ / ↑ | Volume down / up | Android, HarmonyOS, CoreDevice, WDA on a physical device |
 | V | Toggle speaker mute | Android, HarmonyOS |
 | P | Short-press power to turn the screen on or off | Android, HarmonyOS |
-| L | Lock the screen | Android, CoreDevice, iOS Simulator (AXe) |
+| L | Lock the screen | Android, CoreDevice, iOS Simulator (native input or AXe) |
 
-Android, HarmonyOS, and iOS Simulator (with AXe) support pasted text and wheel scrolling. CoreDevice supports hardware keyboard input. [scrcpy key conventions](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/shortcuts.md)
+Android, HarmonyOS, and iOS Simulator (native input or AXe) support pasted text and wheel scrolling. CoreDevice supports hardware keyboard input. [scrcpy key conventions](https://github.com/Genymobile/scrcpy/blob/v5.0.1/doc/shortcuts.md)
 
 ## Capture and files
 
@@ -58,7 +58,7 @@ If the phone is missing, run `adb devices -l`. A row marked `unauthorized` means
 
 - **CoreDevice live view.** The plugin uses pymobiledevice3 `11.75.0+` with iOS 27+ for HEVC preview and input. Trust the computer and enable Developer Mode. In **Environment Setup → iPhone**, click **Install iPhone tools** and then **Prepare iPhone** to mount the developer image. The installer sets up a private Python runtime if needed. On Windows, click **Get Apple Devices** to open Microsoft Store. [pymobiledevice3 screen mirroring](https://doronz88.github.io/pymobiledevice3/latest/guides/screen-mirroring/)
 - **H.264 fallback.** When the desktop cannot decode HEVC, click **Install FFmpeg** in Environment Setup and reconnect. To use your own build, set `DSH_MOBILE_FFMPEG` to a binary with `libx264` support. [FFmpeg downloads](https://ffmpeg.org/download.html)
-- **Single screenshots.** For an older iPhone or when live video is unavailable, click **Install go-ios** in Environment Setup and choose **Screenshot only** when it is offered. To use your own build, set `DSH_MOBILE_GO_IOS`. Use **Refresh screenshot** to grab another frame. [go-ios releases](https://github.com/danielpaulus/go-ios/releases)
+- **Single screenshots.** For an older iPhone or when live video is unavailable, choose **Screenshot only**. The plugin tries pymobiledevice3 first and falls back to go-ios when installed. To use your own build, set `DSH_MOBILE_GO_IOS`. Use **Refresh screenshot** to grab another frame. [go-ios releases](https://github.com/danielpaulus/go-ios/releases)
 - **WebDriverAgent.** To attach to a running WDA session for periodic screenshots, taps, and one-finger swipes, set `DSH_MOBILE_WDA_TARGETS` with the device UDID, local HTTP address, and existing session ID. The tool that started the session manages its lifetime.
 - **iOS Simulator.** If a booted simulator is missing from Harness, run `xcrun simctl list devices booted` on the Mac. Check the active Xcode installation and its iOS runtime, then refresh in Harness.
 
