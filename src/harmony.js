@@ -218,6 +218,23 @@ export function harmonyInputCommand(input, down, screen) {
   throw new Error('无法识别该设备输入。')
 }
 
+export function harmonyGestureInput(input, screen) {
+  if (input?.kind !== 'pointer') return null
+  const api = { down: 'touchDown', move: 'touchMove', up: 'touchUp' }[input.phase]
+  if (!api) return null
+  const size = resolvePointerSize(input, screen)
+  return {
+    method: 'Gestures',
+    params: {
+      api,
+      args: {
+        x: clampPixel(input.x, size.width),
+        y: clampPixel(input.y, size.height),
+      },
+    },
+  }
+}
+
 export function harmonyRpcInput(input, down, screen) {
   if (input.kind === 'pointer') {
     if (input.phase !== 'up' || !down) return null
@@ -605,11 +622,13 @@ export async function harmonyDevices(config = {}, signal) {
 
 export async function harmonyCapabilities(config = {}, { target: requestedTarget, signal } = {}) {
   const hdc = hdcPath(config)
+  const hasAgent = !!harmonyAgentSource(config)
   if (!hdc) {
     return {
       hdc: 'missing',
       version: undefined,
       fport: 'optional',
+      stream: hasAgent ? 'existing' : 'optional',
       device: 'pending',
       target: undefined,
       targets: [],
@@ -632,6 +651,7 @@ export async function harmonyCapabilities(config = {}, { target: requestedTarget
     hdc: 'existing',
     version,
     fport: help.fport ? 'existing' : 'unavailable',
+    stream: hasAgent && help.fport ? 'existing' : 'optional',
     targets,
   }
 
@@ -927,6 +947,13 @@ async function startHarmonyStream(run, config, localDir, signal) {
       video,
       ended,
       getDisplaySize: () => displaySize,
+      async gestureInput(input) {
+        if (!control) return false
+        const action = harmonyGestureInput(input, displaySize)
+        if (!action) return false
+        await control.call(action.method, action.params, 2500)
+        return true
+      },
       async rpcInput(input, down) {
         if (!control) return false
         const action = harmonyRpcInput(input, down, displaySize)
@@ -961,6 +988,8 @@ export async function startHarmony(device, config = {}, signal) {
   const run = (args, options) => command(hdc, targetArgs.concat(args), options)
   let useScreenCap = false
   let activeDown
+  let activeGesture = false
+  let gesturesSupported = true
   let closed
   let sequence = 0
   let stream = null
@@ -1056,11 +1085,40 @@ export async function startHarmony(device, config = {}, signal) {
       if (value.kind === 'pointer') {
         if (value.phase === 'down') {
           activeDown = { ...value, at: Date.now() }
+          activeGesture = false
+          if (stream && gesturesSupported) {
+            try {
+              if (await stream.gestureInput(value)) {
+                activeGesture = true
+                return
+              }
+            } catch (error) {
+              if (/illegal gesture api|no such handler/i.test(error?.message || '')) {
+                gesturesSupported = false
+              }
+            }
+          }
           return
         }
-        if (value.phase === 'move') return
+        if (value.phase === 'move') {
+          if (stream && activeGesture) {
+            try {
+              await stream.gestureInput(value)
+            } catch {
+              activeGesture = false
+            }
+          }
+          return
+        }
         const down = activeDown
+        const gesture = activeGesture
         activeDown = undefined
+        activeGesture = false
+        if (stream && gesture) {
+          try {
+            if (await stream.gestureInput(value)) return
+          } catch {}
+        }
         if (!down) return
         const up = { ...value, at: Date.now() }
         if (stream) {

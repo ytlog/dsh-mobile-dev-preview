@@ -432,6 +432,7 @@ var zh = {
   "setup.simulatorTab": "iOS \u6A21\u62DF\u5668",
   "setup.simulatorSimctl": "Xcode / simctl",
   "setup.simulatorDevice": "\u6A21\u62DF\u5668\u8FDE\u63A5",
+  "setup.simulatorStream": "\u5B9E\u65F6\u89C6\u9891\u6D41\uFF08CoreSimulator H.264\uFF09",
   "setup.simulatorAxe": "AXe \u4EA4\u4E92\u5DE5\u5177",
   "setup.simulatorSnapshot": "\u753B\u9762\u622A\u5C4F\uFF08simctl io screenshot\uFF09",
   "setup.simulatorInput": "\u89E6\u63A7\u4E0E\u6309\u952E\uFF08axe tap / swipe / button\uFF09",
@@ -450,6 +451,7 @@ var zh = {
   "setup.harmonyUiInput": "\u89E6\u63A7\u4E0E\u6309\u952E\uFF08uitest uiInput\uFF09",
   "setup.harmonyDumpLayout": "\u63A7\u4EF6\u6811\u5438\u9644\uFF08uitest dumpLayout\uFF09",
   "setup.harmonyFiles": "\u6587\u4EF6\u8BFB\u53D6\uFF08hdc file recv\uFF09",
+  "setup.harmonyStream": "\u5B9E\u65F6\u89C6\u9891\u6D41\uFF08uitest_agent\uFF09",
   "setup.harmonyFport": "\u7AEF\u53E3\u8F6C\u53D1\uFF08hdc fport\uFF09",
   "setup.chooseHarmony": "\u9009\u62E9\u9E3F\u8499\u8BBE\u5907",
   "setup.harmonyMissingHdc": "\u8BF7\u5B89\u88C5 DevEco Studio \u6216 Command Line Tools\uFF0C\u6216\u901A\u8FC7 DSH_MOBILE_HDC \u6307\u5B9A hdc \u8DEF\u5F84\u3002",
@@ -647,6 +649,7 @@ var en = {
   "setup.simulatorTab": "iOS Simulator",
   "setup.simulatorSimctl": "Xcode / simctl",
   "setup.simulatorDevice": "Simulator connection",
+  "setup.simulatorStream": "Live video stream (CoreSimulator H.264)",
   "setup.simulatorAxe": "AXe interaction CLI",
   "setup.simulatorSnapshot": "Screen capture (simctl io screenshot)",
   "setup.simulatorInput": "Touch & buttons (axe tap / swipe / button)",
@@ -665,6 +668,7 @@ var en = {
   "setup.harmonyUiInput": "Touch & keys (uitest uiInput)",
   "setup.harmonyDumpLayout": "UI layout tree (uitest dumpLayout)",
   "setup.harmonyFiles": "File access (hdc file recv)",
+  "setup.harmonyStream": "Live video stream (uitest_agent)",
   "setup.harmonyFport": "Port forwarding (hdc fport)",
   "setup.chooseHarmony": "Select HarmonyOS device",
   "setup.harmonyMissingHdc": "Install DevEco Studio or Command Line Tools, or set DSH_MOBILE_HDC to your hdc executable.",
@@ -1736,7 +1740,7 @@ function SetupPanel({
       }
     },
     simulatorTargets.map((entry) => /* @__PURE__ */ import_react6.default.createElement("option", { value: entry.serial, key: entry.serial }, displayDeviceName({ ...entry, simulator: true }, t), entry.version ? " \xB7 iOS " + entry.version : ""))
-  ), simulatorReport.canInstallAxe && /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", variant: "primary", disabled: busy, onClick: () => onAction("axe") }, t("setup.installAxe"))), /* @__PURE__ */ import_react6.default.createElement("ul", { className: "mdp-setup-checks" }, /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorSimctl"), status: simulatorReport.simctl, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorDevice"), status: simulatorReport.device, t }), /* @__PURE__ */ import_react6.default.createElement(
+  ), simulatorReport.canInstallAxe && /* @__PURE__ */ import_react6.default.createElement(import_dsh_client_ui_primitives4.Button, { size: "sm", variant: "primary", disabled: busy, onClick: () => onAction("axe") }, t("setup.installAxe"))), /* @__PURE__ */ import_react6.default.createElement("ul", { className: "mdp-setup-checks" }, /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorSimctl"), status: simulatorReport.simctl, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorDevice"), status: simulatorReport.device, t }), simulatorReport.stream && /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.simulatorStream"), status: simulatorReport.stream, t }), /* @__PURE__ */ import_react6.default.createElement(
     Requirement,
     {
       name: simulatorReport.axeVersion ? `${t("setup.simulatorAxe")} (${simulatorReport.axeVersion})` : t("setup.simulatorAxe"),
@@ -1772,7 +1776,7 @@ function SetupPanel({
       status: harmonyReport.capabilities.snapshot,
       t
     }
-  ), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.harmonyUiInput"), status: harmonyReport.capabilities.uiInput, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.harmonyDumpLayout"), status: harmonyReport.capabilities.dumpLayout, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.harmonyFiles"), status: harmonyReport.capabilities.files, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.harmonyFport"), status: harmonyReport.fport, t })), /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-status" }, harmonyReport.hdc === "missing" ? t("setup.harmonyMissingHdc") : harmonyReport.device === "unauthorized" ? t("setup.harmonyUnauthorized") : harmonyReport.device === "offline" ? t("setup.harmonyOffline") : harmonyReport.device === "pending" ? t("setup.harmonyConnectDevice") : harmonyDeviceSummary(harmonyReport, t))) : null);
+  ), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.harmonyUiInput"), status: harmonyReport.capabilities.uiInput, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.harmonyDumpLayout"), status: harmonyReport.capabilities.dumpLayout, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.harmonyFiles"), status: harmonyReport.capabilities.files, t }), harmonyReport.stream && /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.harmonyStream"), status: harmonyReport.stream, t }), /* @__PURE__ */ import_react6.default.createElement(Requirement, { name: t("setup.harmonyFport"), status: harmonyReport.fport, t })), /* @__PURE__ */ import_react6.default.createElement("p", { className: "mdp-status" }, harmonyReport.hdc === "missing" ? t("setup.harmonyMissingHdc") : harmonyReport.device === "unauthorized" ? t("setup.harmonyUnauthorized") : harmonyReport.device === "offline" ? t("setup.harmonyOffline") : harmonyReport.device === "pending" ? t("setup.harmonyConnectDevice") : harmonyDeviceSummary(harmonyReport, t))) : null);
 }
 
 // src/client/style.js
@@ -2633,21 +2637,55 @@ async function mp4Video(request2, path, signal, paint, fault, t) {
 async function harmonyVideo(reader, paint, onFormat, signal) {
   let width = 0;
   let height = 0;
-  for await (const data of harmonyStreamPackets(reader)) {
-    if (signal.aborted) break;
-    const frame = await createImageBitmap(new Blob([data], { type: "image/jpeg" }));
+  let latest = null;
+  let reading = true;
+  let wake;
+  let decodeError;
+  const painter = (async () => {
     try {
-      if (signal.aborted) break;
-      if (frame.width !== width || frame.height !== height) {
-        width = frame.width;
-        height = frame.height;
-        onFormat({ width, height, rotation: 0 });
+      while (!signal.aborted) {
+        if (!latest) {
+          if (!reading) break;
+          await new Promise((resolve) => {
+            wake = resolve;
+          });
+          continue;
+        }
+        const data = latest;
+        latest = null;
+        const frame = await createImageBitmap(new Blob([data], { type: "image/jpeg" }));
+        try {
+          if (signal.aborted) break;
+          if (frame.width !== width || frame.height !== height) {
+            width = frame.width;
+            height = frame.height;
+            onFormat({ width, height, rotation: 0 });
+          }
+          paint(frame);
+        } finally {
+          frame.close();
+        }
       }
-      paint(frame);
-    } finally {
-      frame.close();
+    } catch (error) {
+      decodeError = error;
     }
+  })();
+  try {
+    for await (const data of harmonyStreamPackets(reader)) {
+      if (signal.aborted || decodeError) break;
+      latest = data;
+      const notify = wake;
+      wake = void 0;
+      notify?.();
+    }
+  } finally {
+    reading = false;
+    const notify = wake;
+    wake = void 0;
+    notify?.();
+    await painter;
   }
+  if (decodeError && !signal.aborted) throw decodeError;
 }
 async function monitorVideo(info, request2, signal, paint, onFormat, onError, t = defaultT) {
   const path = "/sessions/" + info.id;

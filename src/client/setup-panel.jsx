@@ -188,6 +188,7 @@ export function SetupPanel({ report, checking, running, error, notice, onCheck, 
       <ul className="mdp-setup-checks">
         <Requirement name={t('setup.simulatorSimctl')} status={simulatorReport.simctl} t={t} />
         <Requirement name={t('setup.simulatorDevice')} status={simulatorReport.device} t={t} />
+        {simulatorReport.stream && <Requirement name={t('setup.simulatorStream')} status={simulatorReport.stream} t={t} />}
         <Requirement
           name={simulatorReport.axeVersion ? `${t('setup.simulatorAxe')} (${simulatorReport.axeVersion})` : t('setup.simulatorAxe')}
           status={simulatorReport.axe} t={t}
@@ -231,6 +232,7 @@ export function SetupPanel({ report, checking, running, error, notice, onCheck, 
         <Requirement name={t('setup.harmonyUiInput')} status={harmonyReport.capabilities.uiInput} t={t} />
         <Requirement name={t('setup.harmonyDumpLayout')} status={harmonyReport.capabilities.dumpLayout} t={t} />
         <Requirement name={t('setup.harmonyFiles')} status={harmonyReport.capabilities.files} t={t} />
+        {harmonyReport.stream && <Requirement name={t('setup.harmonyStream')} status={harmonyReport.stream} t={t} />}
         <Requirement name={t('setup.harmonyFport')} status={harmonyReport.fport} t={t} />
       </ul>
       <p className="mdp-status">

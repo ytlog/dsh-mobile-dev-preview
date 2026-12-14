@@ -186,21 +186,56 @@ async function mp4Video(request, path, signal, paint, fault, t) {
 async function harmonyVideo(reader, paint, onFormat, signal) {
   let width = 0
   let height = 0
-  for await (const data of harmonyStreamPackets(reader)) {
-    if (signal.aborted) break
-    const frame = await createImageBitmap(new Blob([data], { type: 'image/jpeg' }))
+  let latest = null
+  let reading = true
+  let wake
+  let decodeError
+
+  const painter = (async () => {
     try {
-      if (signal.aborted) break
-      if (frame.width !== width || frame.height !== height) {
-        width = frame.width
-        height = frame.height
-        onFormat({ width, height, rotation: 0 })
+      while (!signal.aborted) {
+        if (!latest) {
+          if (!reading) break
+          await new Promise(resolve => { wake = resolve })
+          continue
+        }
+        const data = latest
+        latest = null
+        const frame = await createImageBitmap(new Blob([data], { type: 'image/jpeg' }))
+        try {
+          if (signal.aborted) break
+          if (frame.width !== width || frame.height !== height) {
+            width = frame.width
+            height = frame.height
+            onFormat({ width, height, rotation: 0 })
+          }
+          paint(frame)
+        } finally {
+          frame.close()
+        }
       }
-      paint(frame)
-    } finally {
-      frame.close()
+    } catch (error) {
+      decodeError = error
     }
+  })()
+
+  try {
+    for await (const data of harmonyStreamPackets(reader)) {
+      if (signal.aborted || decodeError) break
+      // Overwrite any undecoded frame so busy clients always paint the newest frame.
+      latest = data
+      const notify = wake
+      wake = undefined
+      notify?.()
+    }
+  } finally {
+    reading = false
+    const notify = wake
+    wake = undefined
+    notify?.()
+    await painter
   }
+  if (decodeError && !signal.aborted) throw decodeError
 }
 
 export async function monitorVideo(info, request, signal, paint, onFormat, onError, t = defaultT) {

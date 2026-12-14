@@ -18,7 +18,7 @@ import { createTranslator, displayDeviceName, displayFileRoot, en, localizeMessa
 import { androidButtons, harmonyButtons, iphoneButtons, shortcutKey, simulatorButtons } from '../src/device-commands.js'
 import { filePath } from '../src/device-files.js'
 import {
-  extractZipEntry, findJpegEnd, framePacket, harmonyInputCommand, harmonyRpcInput, harmonyStreamScale,
+  extractZipEntry, findJpegEnd, framePacket, harmonyGestureInput, harmonyInputCommand, harmonyRpcInput, harmonyStreamScale,
   packUitestRpc, parseHarmonyProbe, parseHdcHelp, parseHdcTargets, parseHdcVersion, selectHarmonyAgentEntry,
 } from '../src/harmony.js'
 import { createMobileHost, validateInput } from '../src/host.js'
@@ -492,6 +492,8 @@ if (args[0] === '-v') {
       assert.equal(first.message.harmony.hdc, 'existing')
       assert.equal(first.message.harmony.version, '3.1.0e')
       assert.equal(first.message.harmony.fport, 'existing')
+      assert.ok(['existing', 'optional'].includes(first.message.harmony.stream))
+      assert.ok(['existing', 'optional'].includes(first.message.simulator.stream))
       assert.equal(first.message.harmony.device, 'existing')
       assert.equal(first.message.harmony.target.serial, 'FMR0224001')
       assert.equal(first.message.harmony.target.model, 'HUAWEI Mate 60')
@@ -919,6 +921,20 @@ test('harmony stream helpers parse JPEG boundaries, ZIP agents, scale and RPC in
   )
   assert.deepEqual(harmonyRpcInput({ kind: 'key', key: 'Back' }), { api: 'Driver.pressBack', args: [] })
   assert.deepEqual(harmonyRpcInput({ kind: 'key', key: 'Home' }), { api: 'Driver.triggerKey', args: [1] })
+
+  // Live Gestures RPC coordinates for touchDown / touchMove / touchUp (portrait & landscape)
+  assert.deepEqual(
+    harmonyGestureInput({ kind: 'pointer', phase: 'down', x: 0.5, y: 0.25, width: 640, height: 1416 }, screen),
+    { method: 'Gestures', params: { api: 'touchDown', args: { x: 640, y: 708 } } },
+  )
+  assert.deepEqual(
+    harmonyGestureInput({ kind: 'pointer', phase: 'move', x: 0.25, y: 0.5, width: 640, height: 1416 }, screen),
+    { method: 'Gestures', params: { api: 'touchMove', args: { x: 320, y: 1416 } } },
+  )
+  assert.deepEqual(
+    harmonyGestureInput({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.5, width: 1416, height: 640 }, screen),
+    { method: 'Gestures', params: { api: 'touchUp', args: { x: 1416, y: 640 } } },
+  )
 })
 
 test('harmony session streams MJPEG frames and dispatches RPC input when uitest_agent is available',
@@ -934,6 +950,7 @@ test('harmony session streams MJPEG frames and dispatches RPC input when uitest_
     ])
     await writeFile(agentFile, Buffer.from('fake-harmony-agent-binary'))
 
+    let rejectGestures = false
     const agentServer = createTcpServer(socket => {
       let buf = Buffer.alloc(0)
       socket.on('data', chunk => {
@@ -956,6 +973,8 @@ test('harmony session streams MJPEG frames and dispatches RPC input when uitest_
             ]))
           } else if (body.method === 'Captures' && body.params.api === 'stopCaptureScreen') {
             socket.write('{"result":true,"pts":2}\n')
+          } else if (body.method === 'Gestures' && rejectGestures) {
+            socket.write('{"result":null,"exception":"Illegal gesture api","pts":6}\n')
           } else if (body.params.api === 'Driver.create') {
             socket.write('{"result":"Driver#0","pts":3}\n')
           } else if (body.params.api === 'Driver.getDisplaySize') {
@@ -1032,7 +1051,22 @@ if (args.join(' ') === 'list targets -v') {
       assert.equal(first.done, false)
       assert.deepEqual(Buffer.from(first.value), sampleJpeg)
 
-      // Send pointer tap using scaled frame dims (640x1416) -> expects physical Driver.click(640, 1416)
+      // 1. Live drag via Gestures RPC (touchDown -> touchMove -> touchUp)
+      assert.equal((await fetch(base + `/sessions/${session.id}/input`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ kind: 'pointer', phase: 'down', x: 0.5, y: 0.5, width: 640, height: 1416 }),
+      })).status, 200)
+      assert.equal((await fetch(base + `/sessions/${session.id}/input`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ kind: 'pointer', phase: 'move', x: 0.25, y: 0.5, width: 640, height: 1416 }),
+      })).status, 200)
+      assert.equal((await fetch(base + `/sessions/${session.id}/input`, {
+        method: 'POST', headers,
+        body: JSON.stringify({ kind: 'pointer', phase: 'up', x: 0.25, y: 0.5, width: 640, height: 1416 }),
+      })).status, 200)
+
+      // 2. Fallback to Driver.click when Gestures returns "Illegal gesture api"
+      rejectGestures = true
       assert.equal((await fetch(base + `/sessions/${session.id}/input`, {
         method: 'POST', headers,
         body: JSON.stringify({ kind: 'pointer', phase: 'down', x: 0.5, y: 0.5, width: 640, height: 1416 }),
@@ -1049,6 +1083,9 @@ if (args.join(' ') === 'list targets -v') {
       videoAbort.abort()
       await fetch(base + `/sessions/${session.id}`, { method: 'DELETE', headers: { 'x-dsh-mobile-preview': '1' } })
 
+      assert.ok(rpcCalls.some(c => c.method === 'Gestures' && c.params?.api === 'touchDown' && c.params.args?.x === 640 && c.params.args?.y === 1416))
+      assert.ok(rpcCalls.some(c => c.method === 'Gestures' && c.params?.api === 'touchMove' && c.params.args?.x === 320 && c.params.args?.y === 1416))
+      assert.ok(rpcCalls.some(c => c.method === 'Gestures' && c.params?.api === 'touchUp' && c.params.args?.x === 320 && c.params.args?.y === 1416))
       assert.ok(rpcCalls.some(c => c.params?.api === 'Driver.click' && c.params.args[0] === 640 && c.params.args[1] === 1416))
       assert.ok(rpcCalls.some(c => c.params?.api === 'Driver.pressBack'))
       const logged = (await readFile(log, 'utf8')).trim().split('\n').map(line => JSON.parse(line))

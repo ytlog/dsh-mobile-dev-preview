@@ -92,6 +92,8 @@ async function axeVersion(axe, signal) {
 export async function simulatorCapabilities(config = {}, { target: requestedTarget, signal } = {}) {
   if (process.platform !== 'darwin') return undefined
   const hasSimctl = !!executable(XCRUN)
+  const hasClang = !!(executable(CLANG) || executable('clang'))
+  const streamStatus = hasSimctl && hasClang && config.simulatorStream !== false ? 'existing' : 'optional'
   const axe = axePath(config)
   const managedAxe = managedPaths(config).axe
   const axeStatus = axe ? (axe === managedAxe ? 'managed' : 'existing') : 'optional'
@@ -109,6 +111,7 @@ export async function simulatorCapabilities(config = {}, { target: requestedTarg
   if (!hasSimctl) {
     return {
       simctl: 'missing',
+      stream: streamStatus,
       axe: axeStatus,
       axeVersion: version,
       device: 'pending',
@@ -121,6 +124,7 @@ export async function simulatorCapabilities(config = {}, { target: requestedTarg
   if (!selected) {
     return {
       simctl: 'existing',
+      stream: streamStatus,
       axe: axeStatus,
       axeVersion: version,
       device: 'pending',
@@ -142,6 +146,7 @@ export async function simulatorCapabilities(config = {}, { target: requestedTarg
   }
   return {
     simctl: 'existing',
+    stream: streamStatus,
     axe: axeStatus,
     axeVersion: version,
     device: 'existing',
