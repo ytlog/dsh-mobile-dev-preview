@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.0
+
+First stable release for **Android**, **iOS Simulator**, **iPhone (iOS 27+)**, and **HarmonyOS** across **macOS**, **Windows**, and **Ubuntu Linux**.
+
+### New since `0.1.0-alpha.10`
+
+- **Ubuntu Linux cross-platform support**: adds verified `linux-x64` and `linux-arm64` download assets (`uv`, `FFmpeg`, `go-ios`, Platform-Tools, `scrcpy`) and expands Linux/Windows tool discovery for `hdc`, DevEco Studio `uitest_agent`, `adb`, and `scrcpy`.
+- **HarmonyOS real-time cursor-following drag & frame backpressure**: dispatches live `touchDown` / `touchMove` / `touchUp` gestures via `uitest_agent` `Gestures` RPC (with automatic fallback to `Driver.click`/`Driver.swipe` on older agents), adds client-side latest-frame drop protection in `harmonyVideo`, and automatically re-acquires `Driver` references after RPC reconnects.
+- **iOS Simulator reliability & latency polish**: pre-warms `axe serve` display metrics on session startup, routes UI layout dumps through the persistent `axe serve` process, auto-restarts `axe serve` if it exits unexpectedly, and prunes stale compiled `ios-sim-stream-*` helpers.
+- **Faster connection, wheel scrolling & smarter polling**: targeted single-platform lookup when connecting to a specific device, canvas mouse-wheel scrolling translated to pointer swipes across all interactive devices, adaptive 15s device polling while connected, and live streaming readiness indicators in **Environment Setup**.
+- **3-OS CI verification**: runs the automated test suite on Ubuntu, macOS, and Windows in GitHub Actions before packaging releases.
+
 ## 0.1.0-alpha.10
 
 - Fixes iOS Simulator H.264 stream staying stuck on loading on static screens by switching the `VideoToolbox` encoder to Constrained Baseline all-IDR frames with startup/trailing flush frames, eliminating Chromium `VideoDecoder` DPB frame-hold latency (~50ms first paint, 0–1ms per-frame decode latency).

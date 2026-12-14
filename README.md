@@ -3,7 +3,7 @@
 English · [简体中文](README.zh-CN.md)
 
 **Debug mobile UI alongside your AI conversation in DeepSeek Harness.**  
-Mobile Dev Preview brings your Android phone, emulator, iPhone, or iOS Simulator into the Harness right sidebar—so you can interact with the app, point directly at a UI issue on screen, and drop a numbered screenshot with your note straight into the chat draft.
+Mobile Dev Preview brings your Android phone/emulator, iPhone, iOS Simulator, or HarmonyOS device into the Harness right sidebar—so you can interact with the app, point directly at a UI issue on screen, and drop a numbered screenshot with your note straight into the chat draft.
 
 No more taking screenshots on your phone, transferring files to your computer, or trying to explain *"that small button near the bottom right."*
 
@@ -11,8 +11,8 @@ No more taking screenshots on your phone, transferring files to your computer, o
 
 ## Key features
 
-- **Pinpoint UI annotations** — Freeze the current screen, click to snap onto an Android UI element (automatically capturing its control type and resource ID when available), or drag a box / drop a point anywhere on the screen. Each sidebar mark, draft quote, and numbered screenshot stays linked in sync: deleting any one removes the other two.
-- **Live preview & direct control** — Switch between connected devices right inside the sidebar. On supported Android and iPhone connections, tap, swipe, paste text, and trigger hardware buttons (Back, Home, Volume, Mute, Power, Lock) directly from your desktop.
+- **Pinpoint UI annotations** — Freeze the current screen, click to snap onto a UI element on Android, iOS Simulator (with AXe), or HarmonyOS (automatically capturing its control type and resource ID when available), or drag a box / drop a point anywhere on the screen. Each sidebar mark, draft quote, and numbered screenshot stays linked in sync: deleting any one removes the other two.
+- **Live preview & direct control** — Switch between connected devices right inside the sidebar. Tap, live-drag, scroll with the mouse wheel, paste text, and trigger hardware buttons (Back, Home, Volume, Mute, Power, Lock) directly from your desktop across supported Android, iOS, and HarmonyOS devices.
 - **Screenshots, recording & device files** — Save clean PNG screenshots or record screen clips (up to 5 minutes) from the **Capture** menu. Browse and download files from device storage (up to 32 MiB per file), or launch the Android camera and pull newly captured photos via **Capture → Device files**.
 - **Local-first by design** — Live screen streams stay strictly on your computer. Only the screenshots you explicitly add to the draft are attached to your conversation.
 
@@ -23,7 +23,7 @@ No more taking screenshots on your phone, transferring files to your computer, o
 | **Android** (phone or emulator, macOS / Windows / Ubuntu) | Live video via scrcpy; touch, swipe, wheel scroll, text paste, and hardware shortcuts | Auto-snap to UI controls, manual box, or point | PNG screenshot, live video recording, camera launch, shared storage browsing |
 | **iOS Simulator** (macOS) | Live 60fps H.264 video via CoreSimulator + VideoToolbox; live cursor-following drag, tap, wheel scroll, text input, and Home/Lock via persistent `axe serve` | Auto-snap to UI controls with AXe; manual box or point | PNG screenshot, live video recording, Simulator Media browsing |
 | **iPhone on iOS 27+** (USB, macOS / Windows / Ubuntu) | Live HEVC video via CoreDevice (with H.264 FFmpeg fallback); touch, swipe, wheel scroll, keyboard, and supported shortcuts | Manual box or point | PNG screenshot, live video recording, USB Media browsing |
-| **HarmonyOS** (phone or emulator, macOS / Windows / Ubuntu) | Live real-time streaming via `uitest_agent` over `hdc fport` (with `snapshot_display` fallback); tap, long-press, swipe, wheel scroll, text paste, and hardware shortcuts | Auto-snap to ArkUI controls, manual box, or point | PNG screenshot, live video recording, accessible device file browsing |
+| **HarmonyOS** (phone or emulator, macOS / Windows / Ubuntu) | Live real-time streaming via `uitest_agent` over `hdc fport` (with `snapshot_display` fallback); live cursor-following drag, tap, long-press, wheel scroll, text paste, and hardware shortcuts | Auto-snap to ArkUI controls, manual box, or point | PNG screenshot, live video recording, accessible device file browsing |
 
 > [!NOTE]
 > Have an older iPhone, need H.264 fallback decoding, or want to attach an existing WebDriverAgent session? See [Device setup and fallback modes](docs/advanced.md#device-setup).
@@ -34,7 +34,7 @@ No more taking screenshots on your phone, transferring files to your computer, o
 
 ### 1. Install the plugin
 
-1. Open the [Alpha release](https://github.com/ytlog/mobile-dev-preview/releases/tag/v0.1.0-alpha.10) and download [`dsh-mobile-dev-preview-0.1.0-alpha.10.tgz`](https://github.com/ytlog/mobile-dev-preview/releases/download/v0.1.0-alpha.10/dsh-mobile-dev-preview-0.1.0-alpha.10.tgz) from **Assets**. Keep the `.tgz` file intact.
+1. Open the [v0.1.0 release](https://github.com/ytlog/mobile-dev-preview/releases/tag/v0.1.0) and download [`dsh-mobile-dev-preview-0.1.0.tgz`](https://github.com/ytlog/mobile-dev-preview/releases/download/v0.1.0/dsh-mobile-dev-preview-0.1.0.tgz) from **Assets**. Keep the `.tgz` file intact.
 2. In DeepSeek Harness Desktop, open **Plugins → Add plugin**. If prompted, choose **Install a third-party plugin**.
 3. Select the local file or path option, then select the downloaded `.tgz` or paste its absolute path. Restart Harness when prompted.
 

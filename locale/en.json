@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Mobile Dev Preview",
-    "description": "Preview Android and iOS screens in the right sidebar, control supported devices, and attach annotated screenshots to your draft.",
+    "description": "Preview Android, iOS, and HarmonyOS screens in the right sidebar, control supported devices, and attach annotated screenshots to your draft.",
     "detail": "README.md"
   }
 }

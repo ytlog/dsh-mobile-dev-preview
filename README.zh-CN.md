@@ -3,7 +3,7 @@
 [English](README.md) · 简体中文
 
 **在 DeepSeek Harness 会话旁实时看手机、标界面、发截图。**  
-移动设备预览会在 DeepSeek Harness 右侧栏直接展示 Android 手机/模拟器、iPhone 或 iOS 模拟器的画面。看到界面问题时，只需随手框选或点击控件、写下修改意见，就能把带编号的标注截图和文字引用一键加入对话草稿。
+移动设备预览会在 DeepSeek Harness 右侧栏直接展示 Android 手机/模拟器、iPhone、iOS 模拟器或 HarmonyOS 设备的画面。看到界面问题时，只需随手框选或点击控件、写下修改意见，就能把带编号的标注截图和文字引用一键加入对话草稿。
 
 从此告别「手机截图 → 传到电脑 → 费劲描述“右下角那个按钮”」的繁琐流程。
 
@@ -11,8 +11,8 @@
 
 ## 核心功能
 
-- **所见即所得的屏幕标注** —— 冻结当前画面后，在 Android 上可直接点击吸附 UI 控件（自动附带控件类型和资源 ID），也支持手动拉框或打点标记。右侧栏标注、草稿文字引用与编号截图三方双向同步，删掉任意一项，其余两项会自动清理。
-- **实时预览与直接操控** —— 在右侧栏随时切换多台已连接设备。对于受支持的 Android 和 iPhone 连接，可直接在电脑上点击、滑动、粘贴文本，并使用返回、主屏、音量、静音、电源、锁屏等硬件快捷键。
+- **所见即所得的屏幕标注** —— 冻结当前画面后，在 Android、iOS 模拟器（配合 AXe）和 HarmonyOS 上可直接点击吸附 UI 控件（自动附带控件类型和资源 ID），也支持手动拉框或打点标记。右侧栏标注、草稿文字引用与编号截图三方双向同步，删掉任意一项，其余两项会自动清理。
+- **实时预览与直接操控** —— 在右侧栏随时切换多台已连接设备。对于受支持的 Android、iOS 和 HarmonyOS 连接，可直接在电脑上点按、实时跟手拖动、滚轮滚动、粘贴文本，并使用返回、主屏、音量、静音、电源、锁屏等硬件快捷键。
 - **截图、录屏与文件获取** —— 通过 **采集** 菜单随时保存高清 PNG 截图或录制最长 5 分钟的设备视频；还支持直接浏览并下载设备文件（单文件最大 32 MiB），Android 端更可一键唤起相机拍照，再从 **采集 → 设备文件** 取回照片。
 - **本地优先，隐私可控** —— 实时画面流仅在本机运行，不会自动上传；只有当你明确点击「加入草稿」时，选中的截图才会作为附件进入会话。
 
@@ -23,7 +23,7 @@
 | **Android 真机 / 模拟器**（macOS / Windows / Ubuntu） | 基于 scrcpy 的实时画面；支持点按、滑动、滚轮滚动、文本粘贴与硬件快捷键 | 控件自动吸附、手动框选、打点 | PNG 截图、视频流录屏、唤起相机、浏览共享存储 |
 | **iOS 模拟器**（macOS） | 基于 CoreSimulator + VideoToolbox 的 60fps 硬件 H.264 实时流（免录屏权限）；安装 AXe 后通过常驻 `axe serve` 支持跟手拖动、点按、滚轮滚动、文本输入与 Home/锁屏键 | 安装 AXe 后支持控件自动吸附；支持手动框选、打点 | PNG 截图、视频流录屏、浏览模拟器媒体目录 |
 | **iPhone 真机，iOS 27+**（USB，macOS / Windows / Ubuntu） | 基于 CoreDevice 的 HEVC 实时画面（支持 FFmpeg H.264 兼容回退）；支持点按、滑动、滚轮滚动、实体键盘及部分快捷键 | 手动框选、打点 | PNG 截图、视频流录屏、浏览 USB 媒体目录 |
-| **HarmonyOS 真机 / 模拟器**（macOS / Windows / Ubuntu） | 基于 `hdc fport` + `uitest_agent` 的实时推流与长连接 RPC 控屏（支持 `snapshot_display` 自动降级）；支持点按、长按、滑动、滚轮滚动、文本粘贴与硬件快捷键 | ArkUI 控件自动吸附、手动框选、打点 | PNG 截图、视频流录屏、浏览设备可访问目录 |
+| **HarmonyOS 真机 / 模拟器**（macOS / Windows / Ubuntu） | 基于 `hdc fport` + `uitest_agent` 的实时推流与长连接 RPC 控屏（支持 `snapshot_display` 自动降级）；支持实时跟手拖动、点按、长按、滚轮滚动、文本粘贴与硬件快捷键 | ArkUI 控件自动吸附、手动框选、打点 | PNG 截图、视频流录屏、浏览设备可访问目录 |
 
 > [!NOTE]
 > 如果你使用的是旧版 iPhone、需要 H.264 兼容解码，或希望接入已有的 WebDriverAgent 会话，请参阅[设备配置与备用连接方式](docs/advanced.zh-CN.md#设备配置)。
@@ -34,7 +34,7 @@
 
 ### 1. 安装插件
 
-1. 打开 [Alpha 发布页](https://github.com/ytlog/mobile-dev-preview/releases/tag/v0.1.0-alpha.10)，在 **Assets** 中下载 [`dsh-mobile-dev-preview-0.1.0-alpha.10.tgz`](https://github.com/ytlog/mobile-dev-preview/releases/download/v0.1.0-alpha.10/dsh-mobile-dev-preview-0.1.0-alpha.10.tgz)，保留 `.tgz` 原文件。
+1. 打开 [v0.1.0 发布页](https://github.com/ytlog/mobile-dev-preview/releases/tag/v0.1.0)，在 **Assets** 中下载 [`dsh-mobile-dev-preview-0.1.0.tgz`](https://github.com/ytlog/mobile-dev-preview/releases/download/v0.1.0/dsh-mobile-dev-preview-0.1.0.tgz)，保留 `.tgz` 原文件。
 2. 在 DeepSeek Harness 桌面端打开 **插件 → 添加插件**。如有提示，选择 **安装第三方插件**。
 3. 选择本地文件或路径，选中下载的 `.tgz`，也可以粘贴它的绝对路径。按提示重启 Harness。
 
