@@ -226,6 +226,12 @@ function drawLayoutGrid(canvas, frame, nodes, accent) {
   context.strokeStyle = accent;
   context.globalAlpha = 0.45;
   context.beginPath();
+  if (!nodes.length && width > 0 && height > 0) {
+    const step = Math.min(width, height) / 10;
+    context.globalAlpha = 0.28;
+    for (let x = step; x < width; x += step) context.rect(x, 0, 0, height);
+    for (let y = step; y < height; y += step) context.rect(0, y, width, 0);
+  }
   for (const node of nodes) context.rect(...bounds(node, width, height));
   context.stroke();
   context.restore();
@@ -352,6 +358,10 @@ var zh = {
   "layout.fallbackManual": "{message} \u53EF\u4EE5\u624B\u52A8\u6846\u9009\u3002",
   "layout.invalidXml": "Android \u5E03\u5C40\u683C\u5F0F\u65E0\u6548\u3002",
   "layout.invalidHarmony": "\u9E3F\u8499\u5E03\u5C40\u683C\u5F0F\u65E0\u6548\u3002",
+  "layout.invalidIos": "iPhone \u5E03\u5C40\u683C\u5F0F\u65E0\u6548\u3002",
+  "layout.region": "\u4F30\u7B97\u533A\u57DF",
+  "layout.estimated": "\u6309\u753B\u9762\u4F30\u7B97\u8FB9\u754C \xB7 \u70B9\u51FB\u5438\u9644 \xB7 \u6309\u4F4F Shift \u624B\u52A8\u6807\u6CE8",
+  "layout.guides": "\u672A\u8BC6\u522B\u5230\u63A7\u4EF6\u8FB9\u754C\uFF0C\u663E\u793A\u53C2\u8003\u7F51\u683C\uFF0C\u53EF\u624B\u52A8\u6807\u6CE8\u3002",
   "layout.invalidIosSimulator": "iOS \u6A21\u62DF\u5668\u5E03\u5C40\u683C\u5F0F\u65E0\u6548\u3002",
   "popup.aria": "\u6807\u6CE8 {id} \u5907\u6CE8",
   "popup.defaultTitle": "\u5C4F\u5E55\u6807\u6CE8",
@@ -574,6 +584,10 @@ var en = {
   "layout.fallbackManual": "{message} You can still draw a box manually.",
   "layout.invalidXml": "Invalid Android layout format.",
   "layout.invalidHarmony": "Invalid HarmonyOS layout format.",
+  "layout.invalidIos": "Invalid iPhone layout format.",
+  "layout.region": "Estimated region",
+  "layout.estimated": "Estimated bounds \xB7 Click to snap \xB7 Hold Shift for manual marking",
+  "layout.guides": "No visible controls detected. Use the reference grid to mark manually.",
   "layout.invalidIosSimulator": "Invalid iOS Simulator layout format.",
   "popup.aria": "Note for annotation {id}",
   "popup.defaultTitle": "Screen Annotation",
@@ -900,12 +914,13 @@ function androidLayout(xml, width, height, t = defaultT) {
 }
 function harmonyLayout(tree, width, height, t = defaultT) {
   if (!tree || typeof tree !== "object") throw new Error(t("layout.invalidHarmony"));
-  const pending = [{ source: tree, parent: null, depth: 0 }];
+  const roots = Array.isArray(tree) ? tree : [tree];
+  const pending = roots.map((source) => ({ source, parent: null, depth: 0 })).reverse();
   const nodes = [];
   for (let count = 0; pending.length && count < MAX_NODES; count++) {
     const { source, parent, depth } = pending.pop();
-    const attrs = source?.attributes;
-    const match = typeof attrs?.bounds === "string" ? attrs.bounds.match(BOUNDS) : null;
+    const attrs = source?.attributes ?? source;
+    const match = typeof attrs?.bounds === "string" ? attrs.bounds.replace(/\s/g, "").match(BOUNDS) : null;
     let owner = parent;
     if (match) {
       const [, left, top, right, bottom] = match.map(Number);
@@ -915,7 +930,7 @@ function harmonyLayout(tree, width, height, t = defaultT) {
       const h = end.y - start.y;
       const identifier = String(attrs.id || attrs.key || "").slice(0, 180);
       const type = String(attrs.type || "Component").slice(0, 160);
-      const secret = attrs.password === "true" || attrs.inputType === "password";
+      const secret = attrs.password === true || attrs.password === "true" || attrs.inputType === "password";
       const label = secret ? "" : String(attrs.text || attrs.description || "").trim().slice(0, 100);
       if (w > 0 && h > 0 && (w < 0.97 || h < 0.97 || identifier || label)) {
         owner = { start, end, parent, depth, area: w * h, identifier, type, label };
@@ -968,6 +983,34 @@ function iosSimulatorLayout(tree, width, height, t = defaultT) {
     }
   }
   return nodes;
+}
+function wdaLayout(xml, t = defaultT) {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  if (doc.querySelector("parsererror")) throw new Error(t("layout.invalidIos"));
+  const app = doc.querySelector("XCUIElementTypeApplication") || doc.documentElement;
+  const width = Number(app.getAttribute("width"));
+  const height = Number(app.getAttribute("height"));
+  if (!(width > 0 && height > 0)) return [];
+  const tree = { children: [] };
+  const pending = [{ element: app, parent: tree }];
+  for (let i = 0; pending.length && i < MAX_NODES; i++) {
+    const { element, parent } = pending.pop();
+    const attr = (key) => element.getAttribute(key);
+    if (attr("visible") === "false" && element.childElementCount === 0) continue;
+    const type = (attr("type") || element.localName).replace(/^XCUIElementType/, "");
+    const node = {
+      type,
+      children: [],
+      frame: { x: Number(attr("x")), y: Number(attr("y")), width: Number(attr("width")), height: Number(attr("height")) },
+      AXUniqueId: attr("identifier") || (type === "SecureTextField" ? "" : attr("name")),
+      AXLabel: attr("label")
+    };
+    parent.children.push(node);
+    for (let child = element.lastElementChild; child; child = child.previousElementSibling) {
+      pending.push({ element: child, parent: node });
+    }
+  }
+  return iosSimulatorLayout(tree.children, width, height, t);
 }
 function hitLayout(nodes, point, radius) {
   let best = null;
@@ -1557,6 +1600,61 @@ function inputQueue(send, fault, t = defaultT) {
       pending.splice(0);
     }
   };
+}
+
+// src/client/visual-layout.js
+function visualRegions({ data, width, height }, type) {
+  const edges = new Uint8Array(width * height);
+  const queue = new Int32Array(edges.length);
+  const regions = [];
+  for (let y = 1; y < height; y++) {
+    for (let x = 1; x < width; x++) {
+      const pixel = y * width + x;
+      for (let channel = 0; channel < 3; channel++) {
+        const i = pixel * 4 + channel;
+        if (Math.abs(data[i] - data[i - 4]) >= 32 || Math.abs(data[i] - data[i - width * 4]) >= 32) {
+          edges[pixel] = 1;
+          break;
+        }
+      }
+    }
+  }
+  for (let seed = 0; seed < edges.length && regions.length < 350; seed++) {
+    if (!edges[seed]) continue;
+    queue[0] = seed;
+    edges[seed] = 0;
+    let count = 1, left = width, top = height, right = 0, bottom = 0;
+    for (let i = 0; i < count; i++) {
+      const x = queue[i] % width, y = Math.floor(queue[i] / width);
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+      for (let row = Math.max(0, y - 1); row <= Math.min(height - 1, y + 1); row++) {
+        for (let col = Math.max(0, x - 3); col <= Math.min(width - 1, x + 3); col++) {
+          const index = row * width + col;
+          if (!edges[index]) continue;
+          edges[index] = 0;
+          queue[count++] = index;
+        }
+      }
+    }
+    const w = right - left, h = bottom - top;
+    if (w < 8 || h < 5 || count < 16 || w * h > width * height * 0.65) continue;
+    const start = { x: left / width, y: top / height };
+    const end = { x: right / width, y: bottom / height };
+    regions.push({ start, end, area: w * h / edges.length, type, label: "", identifier: "", depth: 0, parent: null });
+  }
+  return regions;
+}
+function estimateLayout(frame, type) {
+  const sample = document.createElement("canvas");
+  const scale = Math.min(1, 720 / Math.max(frame.width, frame.height));
+  sample.width = Math.max(1, Math.round(frame.width * scale));
+  sample.height = Math.max(1, Math.round(frame.height * scale));
+  const context = sample.getContext("2d", { willReadFrequently: true });
+  context.drawImage(frame, 0, 0, sample.width, sample.height);
+  return visualRegions(context.getImageData(0, 0, sample.width, sample.height), type);
 }
 
 // src/client/preview-glyph.jsx
@@ -2970,6 +3068,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   const [adding, setAdding] = (0, import_react7.useState)(false);
   const [text, setText] = (0, import_react7.useState)("");
   const [layout, setLayout] = (0, import_react7.useState)([]);
+  const [estimated, setEstimated] = (0, import_react7.useState)([]);
   const [layoutLoading, setLayoutLoading] = (0, import_react7.useState)(false);
   const [layoutStatus, setLayoutStatus] = (0, import_react7.useState)("");
   const [hovered, setHovered] = (0, import_react7.useState)(null);
@@ -3367,7 +3466,13 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
           setLayoutStatus(tRef.current("layout.frameChanged"));
           return;
         }
-        const nodes = layoutFormat === "harmony" ? harmonyLayout(tree, bitmap.width, bitmap.height, tRef.current) : layoutFormat === "ios-simulator" ? iosSimulatorLayout(tree, points?.width || bitmap.width, points?.height || bitmap.height, tRef.current) : androidLayout(xml, bitmap.width, bitmap.height, tRef.current);
+        let nodes;
+        if (layoutFormat === "wda") nodes = wdaLayout(xml, tRef.current);
+        else if (layoutFormat === "harmony") nodes = harmonyLayout(tree, bitmap.width, bitmap.height, tRef.current);
+        else if (layoutFormat === "ios-simulator") {
+          nodes = iosSimulatorLayout(tree, points?.width || bitmap.width, points?.height || bitmap.height, tRef.current);
+        } else nodes = androidLayout(xml, bitmap.width, bitmap.height, tRef.current);
+        setHovered(null);
         setLayout(nodes);
         setLayoutStatus(nodes.length ? "" : tRef.current("layout.empty"));
       } finally {
@@ -3405,6 +3510,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     setMarks([]);
     setActiveMark(null);
     setLayout([]);
+    setEstimated([]);
     setHovered(null);
     setLayoutStatus("");
     setMarking(true);
@@ -3436,11 +3542,19 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     const raw = unrotate(point, geometry.current.rotation);
     return { kind: "pointer", phase, ...raw, width: geometry.current.width, height: geometry.current.height };
   }
+  const supportsGrid = ["ios", "harmony"].includes(draftDevice.current?.platform);
+  const useEstimate = marking && supportsGrid && showGrid && !layout.length;
+  const gridNodes = useEstimate ? estimated : layout;
+  (0, import_react7.useLayoutEffect)(() => {
+    if (useEstimate && frozen.current) {
+      setEstimated(estimateLayout(frozen.current, tRef.current("layout.region")));
+    }
+  }, [useEstimate]);
   function snapAt(event, point, rect) {
-    if (!point || !layout.length || event.shiftKey) return null;
+    if (!point || !gridNodes.length || event.shiftKey) return null;
     const target = canvas.current;
     const scale = Math.min(rect.width / target.width, rect.height / target.height);
-    const element = hitLayout(layout, point, { x: 5 / (target.width * scale), y: 5 / (target.height * scale) });
+    const element = hitLayout(gridNodes, point, { x: 5 / (target.width * scale), y: 5 / (target.height * scale) });
     return event.altKey ? parentElement(element) : element;
   }
   function drawSelection() {
@@ -3544,10 +3658,10 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     }
   }
   (0, import_react7.useLayoutEffect)(() => {
-    if (marking && layout.length && frozen.current) {
-      drawLayoutGrid(gridCanvas.current, frozen.current, layout, getComputedStyle(canvas.current).color);
+    if (marking && showGrid && frozen.current) {
+      drawLayoutGrid(gridCanvas.current, frozen.current, gridNodes, getComputedStyle(canvas.current).color);
     }
-  }, [marking, layout]);
+  }, [marking, showGrid, gridNodes]);
   (0, import_react7.useLayoutEffect)(() => {
     if (marking) drawSelection();
     return () => {
@@ -3742,16 +3856,19 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   ), canControl && !!connected.buttons?.length && /* @__PURE__ */ import_react7.default.createElement(DeviceButtons, { key: "buttons:" + connected.id, buttons: connected.buttons, t, onPress: (key) => {
     operation.current?.queue?.push({ kind: "key", key });
     canvas.current?.focus({ preventScroll: true });
-  } }), /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-context-actions" }, marking && (layoutLoading || !!layout.length) && /* @__PURE__ */ import_react7.default.createElement(
+  } }), /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-context-actions" }, marking && (supportsGrid || layoutLoading || !!layout.length) && /* @__PURE__ */ import_react7.default.createElement(
     import_dsh_client_ui_primitives5.Button,
     {
       size: "sm",
       className: "mdp-grid-toggle",
       icon: layoutLoading ? /* @__PURE__ */ import_react7.default.createElement(import_dsh_client_ui_primitives5.StateDot, { state: "ongoing", size: 15 }) : /* @__PURE__ */ import_react7.default.createElement(LayersIcon, { size: 15 }),
-      disabled: layoutLoading,
+      disabled: layoutLoading && !supportsGrid,
       "aria-busy": layoutLoading,
       "aria-pressed": showGrid,
-      onClick: () => setShowGrid(!showGrid)
+      onClick: () => {
+        setHovered(null);
+        setShowGrid(!showGrid);
+      }
     },
     t("mode.layoutGrid")
   ), !marking && still && /* @__PURE__ */ import_react7.default.createElement(ToolButton, { label: t("mode.refreshSnapshot"), icon: /* @__PURE__ */ import_react7.default.createElement(RefreshIcon, { size: 15 }), onClick: () => grab() }), !marking && connected && (ready || connected.files) && /* @__PURE__ */ import_react7.default.createElement(
@@ -3831,7 +3948,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       onKeyUp: (event) => keyboard(event, false),
       onBlur: releaseInput
     }
-  ), /* @__PURE__ */ import_react7.default.createElement("canvas", { ref: gridCanvas, className: "mdp-overlay", "aria-hidden": "true", hidden: !marking || !showGrid || !layout.length }), /* @__PURE__ */ import_react7.default.createElement("canvas", { ref: annotationCanvas, className: "mdp-overlay", "aria-hidden": "true", hidden: !marking }))), marking && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-canvas-caption" }, layoutLoading ? /* @__PURE__ */ import_react7.default.createElement("span", { className: "mdp-status", role: "status" }, t("layout.loading")) : layoutStatus ? /* @__PURE__ */ import_react7.default.createElement("span", { className: "mdp-status", role: "status" }, layoutStatus) : /* @__PURE__ */ import_react7.default.createElement("span", { className: "mdp-layout-hint", title: layoutTitle(hovered) }, hovered ? layoutTitle(hovered) : layout.length ? t("layout.hintSnap") : t("layout.hintManual"))), pendingMark && /* @__PURE__ */ import_react7.default.createElement(
+  ), /* @__PURE__ */ import_react7.default.createElement("canvas", { ref: gridCanvas, className: "mdp-overlay", "aria-hidden": "true", hidden: !marking || !showGrid }), /* @__PURE__ */ import_react7.default.createElement("canvas", { ref: annotationCanvas, className: "mdp-overlay", "aria-hidden": "true", hidden: !marking }))), marking && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-canvas-caption" }, useEstimate ? /* @__PURE__ */ import_react7.default.createElement("span", { className: "mdp-status", role: "status", title: layoutStatus }, t(estimated.length ? "layout.estimated" : "layout.guides")) : layoutLoading ? /* @__PURE__ */ import_react7.default.createElement("span", { className: "mdp-status", role: "status" }, t("layout.loading")) : layoutStatus ? /* @__PURE__ */ import_react7.default.createElement("span", { className: "mdp-status", role: "status" }, layoutStatus) : /* @__PURE__ */ import_react7.default.createElement("span", { className: "mdp-layout-hint", title: layoutTitle(hovered) }, hovered ? layoutTitle(hovered) : layout.length ? t("layout.hintSnap") : t("layout.hintManual"))), pendingMark && /* @__PURE__ */ import_react7.default.createElement(
     AnnotationPopup,
     {
       key: pendingMark.id,

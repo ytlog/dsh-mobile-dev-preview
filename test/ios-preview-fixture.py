@@ -18,7 +18,11 @@ class Service:
     async def __aexit__(self, *args):
         pass
 
-    async def get_screenshot(self):
+    async def get_source(self, session):
+        assert session in ("external", "owned")
+        return '<XCUIElementTypeApplication width="401" height="801"/>'
+
+    async def get_screenshot(self, session=None):
         return b"\x89PNG"
 
     async def get_status(self):

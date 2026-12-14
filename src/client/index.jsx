@@ -12,7 +12,8 @@ import {
   HomeIcon, LayersIcon, MenuIcon, RecentAppsIcon, RefreshIcon, SettingsIcon, TrashIcon, WarningIcon,
 } from './icons.jsx'
 import { hidUsage, inputQueue } from './input.js'
-import { androidLayout, harmonyLayout, hitLayout, iosSimulatorLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
+import { estimateLayout } from './visual-layout.js'
+import { wdaLayout, androidLayout, harmonyLayout, hitLayout, iosSimulatorLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
 import { PreviewGlyph } from './preview-glyph.jsx'
 import { LOCALE_NS, defaultT, displayDeviceName, en, localizeMessage, zh } from './locales.js'
 import { SetupPanel } from './setup-panel.jsx'
@@ -219,6 +220,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   const [adding, setAdding] = useState(false)
   const [text, setText] = useState('')
   const [layout, setLayout] = useState([])
+  const [estimated, setEstimated] = useState([])
   const [layoutLoading, setLayoutLoading] = useState(false)
   const [layoutStatus, setLayoutStatus] = useState('')
   const [hovered, setHovered] = useState(null)
@@ -629,11 +631,13 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
           setLayoutStatus(tRef.current('layout.frameChanged'))
           return
         }
-        const nodes = layoutFormat === 'harmony'
-          ? harmonyLayout(tree, bitmap.width, bitmap.height, tRef.current)
-          : layoutFormat === 'ios-simulator'
-            ? iosSimulatorLayout(tree, points?.width || bitmap.width, points?.height || bitmap.height, tRef.current)
-            : androidLayout(xml, bitmap.width, bitmap.height, tRef.current)
+        let nodes
+        if (layoutFormat === 'wda') nodes = wdaLayout(xml, tRef.current)
+        else if (layoutFormat === 'harmony') nodes = harmonyLayout(tree, bitmap.width, bitmap.height, tRef.current)
+        else if (layoutFormat === 'ios-simulator') {
+          nodes = iosSimulatorLayout(tree, points?.width || bitmap.width, points?.height || bitmap.height, tRef.current)
+        } else nodes = androidLayout(xml, bitmap.width, bitmap.height, tRef.current)
+        setHovered(null)
         setLayout(nodes)
         setLayoutStatus(nodes.length ? '' : tRef.current('layout.empty'))
       } finally { bitmap.close() }
@@ -670,6 +674,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     setMarks([])
     setActiveMark(null)
     setLayout([])
+    setEstimated([])
     setHovered(null)
     setLayoutStatus('')
     setMarking(true)
@@ -705,11 +710,21 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     return { kind: 'pointer', phase, ...raw, width: geometry.current.width, height: geometry.current.height }
   }
 
+  const supportsGrid = ['ios', 'harmony'].includes(draftDevice.current?.platform)
+  const useEstimate = marking && supportsGrid && showGrid && !layout.length
+  const gridNodes = useEstimate ? estimated : layout
+
+  useLayoutEffect(() => {
+    if (useEstimate && frozen.current) {
+      setEstimated(estimateLayout(frozen.current, tRef.current('layout.region')))
+    }
+  }, [useEstimate])
+
   function snapAt(event, point, rect) {
-    if (!point || !layout.length || event.shiftKey) return null
+    if (!point || !gridNodes.length || event.shiftKey) return null
     const target = canvas.current
     const scale = Math.min(rect.width / target.width, rect.height / target.height)
-    const element = hitLayout(layout, point, { x: 5 / (target.width * scale), y: 5 / (target.height * scale) })
+    const element = hitLayout(gridNodes, point, { x: 5 / (target.width * scale), y: 5 / (target.height * scale) })
     return event.altKey ? parentElement(element) : element
   }
 
@@ -809,10 +824,10 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   }
 
   useLayoutEffect(() => {
-    if (marking && layout.length && frozen.current) {
-      drawLayoutGrid(gridCanvas.current, frozen.current, layout, getComputedStyle(canvas.current).color)
+    if (marking && showGrid && frozen.current) {
+      drawLayoutGrid(gridCanvas.current, frozen.current, gridNodes, getComputedStyle(canvas.current).color)
     }
-  }, [marking, layout])
+  }, [marking, showGrid, gridNodes])
 
   useLayoutEffect(() => {
     if (marking) drawSelection()
@@ -995,10 +1010,10 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
           canvas.current?.focus({ preventScroll: true })
         }} />}
       <div className="mdp-context-actions">
-        {marking && (layoutLoading || !!layout.length) && <Button size="sm" className="mdp-grid-toggle"
+        {marking && (supportsGrid || layoutLoading || !!layout.length) && <Button size="sm" className="mdp-grid-toggle"
           icon={layoutLoading ? <StateDot state="ongoing" size={15} /> : <LayersIcon size={15} />}
-          disabled={layoutLoading} aria-busy={layoutLoading} aria-pressed={showGrid}
-          onClick={() => setShowGrid(!showGrid)}>{t('mode.layoutGrid')}</Button>}
+          disabled={layoutLoading && !supportsGrid} aria-busy={layoutLoading} aria-pressed={showGrid}
+          onClick={() => { setHovered(null); setShowGrid(!showGrid) }}>{t('mode.layoutGrid')}</Button>}
         {!marking && still && <ToolButton label={t('mode.refreshSnapshot')} icon={<RefreshIcon size={15} />} onClick={() => grab()} />}
         {!marking && connected && (ready || connected.files) && <CaptureControls key={connected.id}
           ready={ready} canRecord={ready && connected.mode !== 'snapshot' && canRecordCanvas(canvas.current)}
@@ -1050,12 +1065,14 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
               onPointerUp={event => up(event)} onPointerCancel={event => up(event, true)}
               onLostPointerCapture={event => up(event, true)} onKeyDown={event => keyboard(event, true)}
               onKeyUp={event => keyboard(event, false)} onBlur={releaseInput} />
-            <canvas ref={gridCanvas} className="mdp-overlay" aria-hidden="true" hidden={!marking || !showGrid || !layout.length} />
+            <canvas ref={gridCanvas} className="mdp-overlay" aria-hidden="true" hidden={!marking || !showGrid} />
             <canvas ref={annotationCanvas} className="mdp-overlay" aria-hidden="true" hidden={!marking} />
           </div>
         </div>
         {marking && <div className="mdp-canvas-caption">
-          {layoutLoading ? <span className="mdp-status" role="status">{t('layout.loading')}</span> :
+          {useEstimate ? <span className="mdp-status" role="status" title={layoutStatus}>
+            {t(estimated.length ? 'layout.estimated' : 'layout.guides')}
+          </span> : layoutLoading ? <span className="mdp-status" role="status">{t('layout.loading')}</span> :
             layoutStatus ? <span className="mdp-status" role="status">{layoutStatus}</span> :
             <span className="mdp-layout-hint" title={layoutTitle(hovered)}>
               {hovered ? layoutTitle(hovered) : layout.length ? t('layout.hintSnap') : t('layout.hintManual')}

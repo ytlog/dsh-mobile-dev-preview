@@ -118,6 +118,12 @@ exec python3 -I -B "${fixture}" "$@"
         else {
           await session.input({ kind: 'pointer', phase: 'down', x: 0.25, y: 0.5 })
           await session.input({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.75 })
+          if (serial === 'wda' || serial === 'idle') {
+            const capture = await session.layout(t.signal)
+            assert.equal(capture.format, 'wda')
+            assert.match(capture.xml, /XCUIElementTypeApplication/)
+            assert.equal(capture.picture, 'iVBORw==')
+          }
         }
       } finally {
         await session.close()

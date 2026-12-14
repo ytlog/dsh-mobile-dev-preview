@@ -40,12 +40,13 @@ export function androidLayout(xml, width, height, t = defaultT) {
 
 export function harmonyLayout(tree, width, height, t = defaultT) {
   if (!tree || typeof tree !== 'object') throw new Error(t('layout.invalidHarmony'))
-  const pending = [{ source: tree, parent: null, depth: 0 }]
+  const roots = Array.isArray(tree) ? tree : [tree]
+  const pending = roots.map(source => ({ source, parent: null, depth: 0 })).reverse()
   const nodes = []
   for (let count = 0; pending.length && count < MAX_NODES; count++) {
     const { source, parent, depth } = pending.pop()
-    const attrs = source?.attributes
-    const match = typeof attrs?.bounds === 'string' ? attrs.bounds.match(BOUNDS) : null
+    const attrs = source?.attributes ?? source
+    const match = typeof attrs?.bounds === 'string' ? attrs.bounds.replace(/\s/g, '').match(BOUNDS) : null
     let owner = parent
     if (match) {
       const [, left, top, right, bottom] = match.map(Number)
@@ -55,7 +56,7 @@ export function harmonyLayout(tree, width, height, t = defaultT) {
       const h = end.y - start.y
       const identifier = String(attrs.id || attrs.key || '').slice(0, 180)
       const type = String(attrs.type || 'Component').slice(0, 160)
-      const secret = attrs.password === 'true' || attrs.inputType === 'password'
+      const secret = attrs.password === true || attrs.password === 'true' || attrs.inputType === 'password'
       const label = secret ? '' : String(attrs.text || attrs.description || '').trim().slice(0, 100)
       if (w > 0 && h > 0 && (w < 0.97 || h < 0.97 || identifier || label)) {
         owner = { start, end, parent, depth, area: w * h, identifier, type, label }
@@ -110,6 +111,35 @@ export function iosSimulatorLayout(tree, width, height, t = defaultT) {
     }
   }
   return nodes
+}
+
+// WDA XML uses logical screen points. The screenshot is usually 2x or 3x.
+export function wdaLayout(xml, t = defaultT) {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml')
+  if (doc.querySelector('parsererror')) throw new Error(t('layout.invalidIos'))
+  const app = doc.querySelector('XCUIElementTypeApplication') || doc.documentElement
+  const width = Number(app.getAttribute('width'))
+  const height = Number(app.getAttribute('height'))
+  if (!(width > 0 && height > 0)) return []
+  const tree = { children: [] }
+  const pending = [{ element: app, parent: tree }]
+  for (let i = 0; pending.length && i < MAX_NODES; i++) {
+    const { element, parent } = pending.pop()
+    const attr = key => element.getAttribute(key)
+    if (attr('visible') === 'false' && element.childElementCount === 0) continue
+    const type = (attr('type') || element.localName).replace(/^XCUIElementType/, '')
+    const node = {
+      type, children: [],
+      frame: { x: Number(attr('x')), y: Number(attr('y')), width: Number(attr('width')), height: Number(attr('height')) },
+      AXUniqueId: attr('identifier') || (type === 'SecureTextField' ? '' : attr('name')),
+      AXLabel: attr('label'),
+    }
+    parent.children.push(node)
+    for (let child = element.lastElementChild; child; child = child.previousElementSibling) {
+      pending.push({ element: child, parent: node })
+    }
+  }
+  return iosSimulatorLayout(tree.children, width, height, t)
 }
 
 export function hitLayout(nodes, point, radius) {

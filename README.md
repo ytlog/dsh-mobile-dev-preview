@@ -26,6 +26,8 @@ No more taking screenshots on your phone, transferring files to your computer, o
 | **iPhone on iOS 27+** (USB, macOS / Windows / Ubuntu) | Live HEVC video via CoreDevice (with H.264 FFmpeg fallback); touch, swipe, wheel scroll, keyboard, and supported shortcuts | Manual box or point | PNG screenshot, live video recording, USB Media browsing |
 | **HarmonyOS** (phone or emulator, macOS / Windows / Ubuntu) | Live real-time streaming via `uitest_agent` over `hdc fport` (with `snapshot_display` fallback); live cursor-following drag, tap, long-press, wheel scroll, text paste, and hardware shortcuts | Auto-snap to ArkUI controls, manual box, or point | PNG screenshot, live video recording, accessible device file browsing |
 
+Freeze an iOS or HarmonyOS preview and select **Layout Grid**. The grid uses a matching control tree from WDA in iPhone compatibility mode, AXe on Simulator or ArkUI on HarmonyOS. When unavailable, the overlay labels estimated regions or shows reference lines on blank screens. Hold Shift to bypass snapping.
+
 > [!NOTE]
 > Have an older iPhone, need H.264 fallback decoding, or want to attach an existing WebDriverAgent session? See [Device setup and fallback modes](docs/advanced.md#device-setup).
 

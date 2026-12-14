@@ -329,13 +329,15 @@ test('configured WDA uses an existing local session and never starts or destroys
     const signal = AbortSignal.timeout(5000)
     const connection = await startWda(devices.a, signal)
     await connection.screenshot(signal)
+    assert.equal((await connection.layout(signal)).format, 'wda')
     await connection.input({ kind: 'pointer', phase: 'down', x: 0.25, y: 0.5 })
     await connection.input({ kind: 'pointer', phase: 'up', x: 0.5, y: 0.8 })
     await connection.input({ kind: 'key', key: 'VolumeUp' })
     await assert.rejects(connection.input({ kind: 'key', key: 'Menu' }))
     connection.close()
     assert.deepEqual(calls.map(([method, path]) => [method, path]), [
-      ['GET', '/session/owned'], ['GET', '/session/owned/screenshot'], ['GET', '/session/owned/window/rect'],
+      ['GET', '/session/owned'], ['GET', '/session/owned/screenshot'], ['GET', '/session/owned/source'],
+      ['GET', '/session/owned/screenshot'], ['GET', '/session/owned/window/rect'],
       ['POST', '/session/owned/actions'], ['POST', '/session/owned/wda/pressButton'],
     ])
     assert.deepEqual(calls.at(-1)[2], { name: 'volumeup' })

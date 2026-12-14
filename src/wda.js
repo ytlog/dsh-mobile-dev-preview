@@ -42,6 +42,11 @@ export async function startWda(target, signal) {
       if (picture[0] !== 0x89 || picture[1] !== 0x50) throw new Error('WDA 未返回 PNG 截图。')
       return picture
     },
+    async layout(requestSignal) {
+      const xml = await call('/source', undefined, requestSignal)
+      const picture = await call('/screenshot', undefined, requestSignal)
+      return { format: 'wda', xml, picture, mime: picture.startsWith('/9j/') ? 'image/jpeg' : 'image/png' }
+    },
     async input(input) {
       if (input.kind === 'key' && Object.hasOwn(wdaButtons, input.key)) {
         return call('/wda/pressButton', { name: wdaButtons[input.key] })

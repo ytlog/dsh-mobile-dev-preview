@@ -82,6 +82,10 @@ export const zh = {
   'layout.fallbackManual': '{message} 可以手动框选。',
   'layout.invalidXml': 'Android 布局格式无效。',
   'layout.invalidHarmony': '鸿蒙布局格式无效。',
+  'layout.invalidIos': 'iPhone 布局格式无效。',
+  'layout.region': '估算区域',
+  'layout.estimated': '按画面估算边界 · 点击吸附 · 按住 Shift 手动标注',
+  'layout.guides': '未识别到控件边界，显示参考网格，可手动标注。',
   'layout.invalidIosSimulator': 'iOS 模拟器布局格式无效。',
 
   'popup.aria': '标注 {id} 备注',
@@ -321,6 +325,10 @@ export const en = {
   'layout.fallbackManual': '{message} You can still draw a box manually.',
   'layout.invalidXml': 'Invalid Android layout format.',
   'layout.invalidHarmony': 'Invalid HarmonyOS layout format.',
+  'layout.invalidIos': 'Invalid iPhone layout format.',
+  'layout.region': 'Estimated region',
+  'layout.estimated': 'Estimated bounds · Click to snap · Hold Shift for manual marking',
+  'layout.guides': 'No visible controls detected. Use the reference grid to mark manually.',
   'layout.invalidIosSimulator': 'Invalid iOS Simulator layout format.',
 
   'popup.aria': 'Note for annotation {id}',

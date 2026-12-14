@@ -26,6 +26,8 @@
 | **iPhone 真机，iOS 27+**（USB，macOS / Windows / Ubuntu） | 基于 CoreDevice 的 HEVC 实时画面（支持 FFmpeg H.264 兼容回退）；支持点按、滑动、滚轮滚动、实体键盘及部分快捷键 | 手动框选、打点 | PNG 截图、视频流录屏、浏览 USB 媒体目录 |
 | **HarmonyOS 真机 / 模拟器**（macOS / Windows / Ubuntu） | 基于 `hdc fport` + `uitest_agent` 的实时推流与长连接 RPC 控屏（支持 `snapshot_display` 自动降级）；支持实时跟手拖动、点按、长按、滚轮滚动、文本粘贴与硬件快捷键 | ArkUI 控件自动吸附、手动框选、打点 | PNG 截图、视频流录屏、浏览设备可访问目录 |
 
+冻结 iOS 或鸿蒙画面后，点击 **布局网格** 查看控件边界。插件优先使用与当前画面匹配的控件树（iPhone 兼容预览使用 WDA、模拟器使用 AXe、鸿蒙使用 ArkUI）。没有可用控件树时，会标明按画面估算的边界，按住 Shift 可跳过吸附。未识别到边界时仅显示参考线。
+
 > [!NOTE]
 > 如果你使用的是旧版 iPhone、需要 H.264 兼容解码，或希望接入已有的 WebDriverAgent 会话，请参阅[设备配置与备用连接方式](docs/advanced.zh-CN.md#设备配置)。
 

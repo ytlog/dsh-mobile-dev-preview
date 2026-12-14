@@ -1,5 +1,6 @@
 """Persistent Instruments capture and optional input for USB iPhones."""
 import asyncio
+import base64
 import json
 import re
 import struct
@@ -63,6 +64,15 @@ async def gesture(wda, session, start, end, duration):
     }]})
 
 
+async def capture_layout(service, session):
+    xml = await service.get_source(session)
+    picture = await service.get_screenshot(session)
+    if len(xml) > 8 * 1024 * 1024 or len(picture) > 16 * 1024 * 1024:
+        raise ValueError("Layout too large")
+    return {"format": "wda", "xml": xml, "picture": base64.b64encode(picture).decode("ascii"),
+            "mime": "image/jpeg" if picture.startswith(b"\xff\xd8") else "image/png"}
+
+
 async def inputs(kind, service, session):
     loop = asyncio.get_running_loop()
     queue = asyncio.Queue()
@@ -80,6 +90,13 @@ async def inputs(kind, service, session):
             raw = await queue.get()
             if not raw or raw == b"close\n":
                 return
+            if raw == b"layout\n" and kind == "wda":
+                try:
+                    layout = await asyncio.wait_for(capture_layout(service, session), 8)
+                    status("layout " + json.dumps(layout, separators=(",", ":")))
+                except Exception:
+                    status("layout null")
+                continue
             try:
                 event = json.loads(raw)
                 if kind == "wda" and not session:

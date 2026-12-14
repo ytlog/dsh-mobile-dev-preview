@@ -55,6 +55,13 @@ export function drawLayoutGrid(canvas, frame, nodes, accent) {
   context.strokeStyle = accent
   context.globalAlpha = 0.45
   context.beginPath()
+  if (!nodes.length && width > 0 && height > 0) {
+    // Reference lines only. Empty cells must never become selectable controls.
+    const step = Math.min(width, height) / 10
+    context.globalAlpha = 0.28
+    for (let x = step; x < width; x += step) context.rect(x, 0, 0, height)
+    for (let y = step; y < height; y += step) context.rect(0, y, width, 0)
+  }
   for (const node of nodes) context.rect(...bounds(node, width, height))
   context.stroke()
   context.restore()

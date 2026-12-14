@@ -119,7 +119,7 @@ async function instrumentsPreview(device, tool, signal) {
   const child = spawn(tool.file, ['-I', '-B', previewScript, device.serial, String(major)],
     { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
   const ended = new Promise(resolve => child.once('close', resolve))
-  let pending
+  let pending, layoutReply
   const lines = createInterface({ input: child.stderr })
   function finish(value) {
     pending?.(value)
@@ -138,9 +138,13 @@ async function instrumentsPreview(device, tool, signal) {
   }
   child.once('error', close)
   child.stdin.on('error', close)
-  lines.on('line', line => { if (line.startsWith('MDP ')) finish(line.slice(4)) })
+  lines.on('line', line => {
+    if (line.startsWith('MDP layout ')) layoutReply?.(line.slice(11))
+    else if (line.startsWith('MDP ')) finish(line.slice(4))
+  })
   signal?.addEventListener('abort', close, { once: true })
   ended.then(() => {
+    layoutReply?.(null)
     finish(null)
     signal?.removeEventListener('abort', close)
   })
@@ -161,6 +165,25 @@ async function instrumentsPreview(device, tool, signal) {
       close()
     },
   }
+  if (control === 'wda') {
+    stream.layout = async requestSignal => {
+      requestSignal.throwIfAborted()
+      if (layoutReply || !child.stdin.writable) throw new Error('正在读取设备布局。')
+      const raw = await new Promise(resolve => {
+        const timer = setTimeout(() => layoutReply?.(null), 11000)
+        layoutReply = line => {
+          clearTimeout(timer)
+          layoutReply = undefined
+          resolve(line)
+        }
+        child.stdin.write('layout\n')
+      })
+      requestSignal.throwIfAborted()
+      const capture = JSON.parse(raw)
+      if (!capture) throw new Error('当前页面未提供可读取的系统布局。')
+      return capture
+    }
+  }
   if (control === 'view') return stream
   // Let a normal session close release any WDA session created by this helper.
   signal?.removeEventListener('abort', close)
@@ -172,7 +195,7 @@ async function instrumentsPreview(device, tool, signal) {
         throw new Error('iPhone 无法处理此输入。')
       }
       if (!child.stdin.writable || pending) throw new Error('设备输入繁忙。')
-      const result = receive(5000)
+      const result = receive(layoutReply ? 15000 : 5000)
       child.stdin.write(JSON.stringify(value) + '\n')
       if (await result !== 'ok') throw new Error('iPhone 无法处理此输入。')
     },
