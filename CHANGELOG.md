@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.3
+
+- Add Layout Grid to iPhone, iOS Simulator and HarmonyOS annotations. The grid uses matching WDA, AXe or ArkUI control bounds when available.
+- Estimate selectable regions from the frozen frame when control data is unavailable. Estimated regions are labeled. Blank screens show reference lines only.
+- Prioritize USB discovery to remove disconnected iPhones, check configured WDA sessions and ignore stale device list responses.
+- Keep booted iOS simulators selectable and mark them as running in the background when their windows are closed.
+
+Physical iPhone and HarmonyOS layout capture still need end-to-end verification.
+
 ## 0.1.2
 
 - Add continuous USB preview for iPhones running iOS 18.6 and other versions before iOS 27. Instruments capture is capped at 15 fps. Actual frame rates vary. If the persistent connection fails, screenshots refresh automatically.
