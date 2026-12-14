@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2
+
+- Add continuous USB preview for iPhones running iOS 18.6 and other versions before iOS 27. Instruments capture is capped at 15 fps. Actual frame rates vary. If the persistent connection fails, screenshots refresh automatically.
+- Detect available touch services and running WebDriverAgent runners over USB. On view-only devices, control requires a signed, running WebDriverAgent. [Setup guide](https://github.com/ytlog/mobile-dev-preview/blob/v0.1.2/docs/advanced.zh-CN.md)
+- Improve iPhone tool installation with cached downloads, longer timeouts, Python 3.12 preference and clearer error messages. Add a [Mac diagnostic script](https://github.com/ytlog/mobile-dev-preview/blob/v0.1.2/scripts/check-iphone-mac.command).
+
+The iOS 18.6 tests use simulated device services. Physical iPhone streaming and control still need end-to-end verification.
+
 ## 0.1.1
 
 - Discover physical iPhones through Xcode, pymobiledevice3 and go-ios. Merge duplicate devices and retry with USB serials when device metadata is unavailable.
