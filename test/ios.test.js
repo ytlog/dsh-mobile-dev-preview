@@ -1,3 +1,4 @@
+import { createServer } from 'node:http'
 import { iosInstallFailure } from '../src/setup.js'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -105,7 +106,7 @@ test('iOS 18.6 continuously delivers frames and enables input only for available
 shift 2
 exec python3 -I -B "${fixture}" "$@"
 `, { mode: 0o700 })
-    for (const serial of ['hid', 'wda', 'idle', 'view']) {
+    for (const serial of ['hid', 'wda', 'idle', 'view', 'slow']) {
       const session = await startIphone({ serial, version: '18.6' }, { toolsDir, pythonPath }, t.signal)
       try {
         assert.equal(session.mode, 'iphone-stream')
@@ -114,6 +115,8 @@ exec python3 -I -B "${fixture}" "$@"
           assert.equal(Buffer.from(await reader.read(4)).readUInt32BE(), 4)
           assert.equal(Buffer.from(await reader.read(4)).toString('hex'), '89504e47')
         }
+        if (serial === 'slow') assert.equal(session.input, undefined)
+        await session.controlsReady
         if (serial === 'view') assert.equal(session.input, undefined)
         else {
           await session.input({ kind: 'pointer', phase: 'down', x: 0.25, y: 0.5 })
@@ -154,3 +157,65 @@ test('booted simulators remain selectable when their windows close', () => {
   assert.deepEqual(markBackgroundSimulators(devices, [null]), devices)
   assert.deepEqual(markBackgroundSimulators(devices, undefined), devices)
 })
+
+test('iPhone auto-resume recovers its own opening or unreleased session without taking another panel',
+  { timeout: 45000 }, async t => {
+    const { createMobileHost } = await import('../src/host.js')
+    const { once } = await import('node:events')
+    const { promise: opening, resolve: started } = Promise.withResolvers()
+    let delayFirst = true
+    const wda = createServer((_, response) => {
+      if (delayFirst) {
+        delayFirst = false
+        started()
+        return
+      }
+      response.end('{"value":{}}')
+    }).listen(0, '127.0.0.1')
+    await once(wda, 'listening')
+    const host = createMobileHost({ wdaTargets: {
+      resume: { url: 'http://127.0.0.1:' + wda.address().port, sessionId: 'external' },
+    } })
+    const server = createServer((req, res) => {
+      void host.handler(req, res, { id: req.headers['test-window'], principal: { kind: 'owner' } })
+    }).listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    t.after(async () => {
+      await host.close()
+      for (const listener of [server, wda]) {
+        listener.closeAllConnections()
+        listener.close()
+      }
+    })
+    const url = 'http://127.0.0.1:' + server.address().port + '/api/mobile-dev-preview/sessions'
+    const request = (path, method, data, peer = 'window') => fetch(url + path, {
+      method, headers: { 'x-dsh-mobile-preview': '1', 'test-window': peer, 'content-type': 'application/json' },
+      body: data && JSON.stringify(data),
+    })
+    const key = crypto.randomUUID()
+    const open = (sequence, panelKey = key, replace = false, peer) =>
+      request('', 'POST', { deviceId: 'ios:resume', panelKey, sequence, replace }, peer)
+
+    const initial = open(1, key, true)
+    await opening
+    const resumed = await open(2)
+    assert.equal(resumed.status, 201)
+    assert.equal((await initial).status, 422)
+    const first = await resumed.json()
+    assert.equal(first.panelKey, undefined)
+
+    // Simulate a missing DELETE, then a late DELETE and a stale opening POST.
+    const next = await open(3)
+    assert.equal(next.status, 201)
+    const second = await next.json()
+    assert.notEqual(first.id, second.id)
+    assert.equal((await request('/' + first.id, 'DELETE')).status, 404)
+    assert.equal((await open(2, key, true)).status, 422)
+    assert.equal((await open(4, crypto.randomUUID())).status, 409)
+    assert.equal((await request('/' + second.id + '/heartbeat', 'POST')).status, 204)
+
+    const other = await open(1, crypto.randomUUID(), true, 'other')
+    assert.equal(other.status, 201)
+    assert.equal((await open(5)).status, 409)
+    assert.equal((await request('/' + (await other.json()).id + '/heartbeat', 'POST', undefined, 'other')).status, 204)
+  })

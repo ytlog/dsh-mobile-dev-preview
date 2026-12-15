@@ -54,24 +54,35 @@ export async function iphoneDevices(config, signal) {
       ...(typeof item === 'string' ? { Identifier: item } : item), ConnectionType: 'USB',
     }))
   }
-  const sources = [
-    tool ? list([]).catch(() => {
+  let usb, usbError
+  if (tool) {
+    try {
+      usb = await list([]).catch(() => {
+        signal?.throwIfAborted()
+        return list(['--simple'])
+      })
+      // A complete USB inventory (including zero phones) needs no Xcode scan.
+      if (usb.every(item => item.ProductVersion && item.DeviceName)) return connectedPhones(usb)
+    } catch (error) {
       signal?.throwIfAborted()
-      return list(['--simple'])
-    }) : undefined,
-    process.platform === 'darwin'
-      ? command('/usr/bin/xcrun', ['xcdevice', 'list', '--timeout', '1'], { signal, timeout: 3000 })
-        .then(({ stdout }) => xcodePhones(JSON.parse(stdout)))
-      : undefined,
-  ]
-  const [usb, xcode] = await Promise.allSettled(sources)
-  signal?.throwIfAborted()
-  if (usb.value !== undefined || xcode.value !== undefined) return connectedPhones(usb.value, xcode.value)
+      usbError = error
+    }
+  }
+  if (process.platform === 'darwin') {
+    try {
+      const { stdout } = await command('/usr/bin/xcrun', ['xcdevice', 'list', '--timeout', '1'],
+        { signal, timeout: 3000 })
+      return connectedPhones(usb, xcodePhones(JSON.parse(stdout)))
+    } catch {
+      signal?.throwIfAborted()
+    }
+  }
+  if (usb) return connectedPhones(usb)
   if (ios) {
     const { stdout } = await command(ios, ['list'], { signal, timeout: 3000 })
     return connectedPhones(undefined, undefined, JSON.parse(stdout).deviceList)
   }
-  if (usb.status === 'rejected') throw usb.reason
+  if (usbError) throw usbError
   return []
 }
 
@@ -119,7 +130,8 @@ async function instrumentsPreview(device, tool, signal) {
   const child = spawn(tool.file, ['-I', '-B', previewScript, device.serial, String(major)],
     { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
   const ended = new Promise(resolve => child.once('close', resolve))
-  let pending, layoutReply
+  let pending, layoutReply, control
+  const controls = Promise.withResolvers()
   const lines = createInterface({ input: child.stderr })
   function finish(value) {
     pending?.(value)
@@ -139,18 +151,20 @@ async function instrumentsPreview(device, tool, signal) {
   child.once('error', close)
   child.stdin.on('error', close)
   lines.on('line', line => {
-    if (line.startsWith('MDP layout ')) layoutReply?.(line.slice(11))
+    if (['MDP wda', 'MDP hid', 'MDP view'].includes(line)) controls.resolve(line.slice(4))
+    else if (line.startsWith('MDP layout ')) layoutReply?.(line.slice(11))
     else if (line.startsWith('MDP ')) finish(line.slice(4))
   })
   signal?.addEventListener('abort', close, { once: true })
   ended.then(() => {
+    controls.resolve('view')
     layoutReply?.(null)
     finish(null)
     signal?.removeEventListener('abort', close)
   })
-  const control = await receive(25000)
+  const ready = await receive(25000)
   signal?.throwIfAborted()
-  if (!['hid', 'wda', 'view'].includes(control)) {
+  if (ready !== 'video') {
     close()
     return null
   }
@@ -165,32 +179,33 @@ async function instrumentsPreview(device, tool, signal) {
       close()
     },
   }
-  if (control === 'wda') {
-    stream.layout = async requestSignal => {
-      requestSignal.throwIfAborted()
-      if (layoutReply || !child.stdin.writable) throw new Error('正在读取设备布局。')
-      const raw = await new Promise(resolve => {
-        const timer = setTimeout(() => layoutReply?.(null), 11000)
-        layoutReply = line => {
-          clearTimeout(timer)
-          layoutReply = undefined
-          resolve(line)
-        }
-        child.stdin.write('layout\n')
-      })
-      requestSignal.throwIfAborted()
-      const capture = JSON.parse(raw)
-      if (!capture) throw new Error('当前页面未提供可读取的系统布局。')
-      return capture
-    }
+  async function layout(requestSignal) {
+    requestSignal.throwIfAborted()
+    if (layoutReply || !child.stdin.writable) throw new Error('正在读取设备布局。')
+    const raw = await new Promise(resolve => {
+      const timer = setTimeout(() => layoutReply?.(null), 11000)
+      layoutReply = line => {
+        clearTimeout(timer)
+        layoutReply = undefined
+        resolve(line)
+      }
+      child.stdin.write('layout\n')
+    })
+    requestSignal.throwIfAborted()
+    const capture = JSON.parse(raw)
+    if (!capture) throw new Error('当前页面未提供可读取的系统布局。')
+    return capture
   }
-  if (control === 'view') return stream
-  // Let a normal session close release any WDA session created by this helper.
-  signal?.removeEventListener('abort', close)
-  const buttons = Object.keys(control === 'wda' ? wdaButtons : iphoneButtons)
-  return {
-    ...stream, buttons,
-    async input(value) {
+  // Deliver frames while WDA/HID discovery is still pending. The host
+  // advertises input only once the selected phone has confirmed support.
+  stream.controlsReady = controls.promise.then(kind => {
+    control = kind
+    if (kind === 'view') return
+    signal?.removeEventListener('abort', close)
+    const buttons = Object.keys(kind === 'wda' ? wdaButtons : iphoneButtons)
+    stream.buttons = buttons
+    if (kind === 'wda') stream.layout = layout
+    stream.input = async value => {
       if (value.kind !== 'pointer' && !(value.kind === 'key' && buttons.includes(value.key))) {
         throw new Error('iPhone 无法处理此输入。')
       }
@@ -198,8 +213,9 @@ async function instrumentsPreview(device, tool, signal) {
       const result = receive(layoutReply ? 15000 : 5000)
       child.stdin.write(JSON.stringify(value) + '\n')
       if (await result !== 'ok') throw new Error('iPhone 无法处理此输入。')
-    },
-  }
+    }
+  })
+  return stream
 }
 
 export async function startIphone(device, config, signal, compatibility = false) {

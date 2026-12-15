@@ -14,6 +14,7 @@ import {
 import { hidUsage, inputQueue } from './input.js'
 import { estimateLayout } from './visual-layout.js'
 import { wdaLayout, androidLayout, harmonyLayout, hitLayout, iosSimulatorLayout, layoutTitle, matchesFrozenFrame, parentElement } from './layout.js'
+import { previewGrace } from './preview-grace.js'
 import { PreviewGlyph } from './preview-glyph.jsx'
 import { LOCALE_NS, defaultT, displayDeviceName, en, localizeMessage, zh } from './locales.js'
 import { SetupPanel } from './setup-panel.jsx'
@@ -245,6 +246,10 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   const operation = useRef(null)
   const releasing = useRef(null)
   const resumePreview = useRef(null)
+  // A background DELETE may be dropped. Only this panel may reclaim its
+  // reservation, including when the first POST has not returned an ID yet.
+  const [panelKey] = useState(() => crypto.randomUUID())
+  const openSequence = useRef(0)
   const frozen = useRef(null)
   const liveDuringMark = useRef(null)
   const draftDevice = useRef(null)
@@ -430,10 +435,15 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     finishRecording()
     const previous = operation.current
     if (!previous) return releasing.current
+    previous.grace?.cancel()
     releaseInput()
     operation.current = null
     previous.queue?.close()
-    if (!previous.info) previous.abort.abort()
+    if (!previous.info) {
+      previous.abort.abort()
+      // A quick second suspension must not discard the first DELETE barrier.
+      return releasing.current
+    }
     releasing.current = remove(previous.info).finally(() => previous.abort.abort())
     return releasing.current
   }
@@ -463,7 +473,15 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   }
 
   function updatePreviewVisibility() {
-    if (!canPreview()) return suspendPreview()
+    const current = operation.current
+    if (!canPreview()) {
+      if (!current?.grace) return suspendPreview()
+      releaseInput()
+      finishRecording()
+      current.grace.hide()
+      return
+    }
+    current?.grace?.show()
     const previous = resumePreview.current
     resumePreview.current = null
     if (previous) void connect(previous.device, previous.snapshot, false, previous.compatibility)
@@ -494,12 +512,14 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     const current = operation.current
     if (!connected || current?.info?.id !== connected.id) return
     const timer = setInterval(async () => {
+      if (!canPreview()) return
       try {
         const response = await request('/sessions/' + connected.id + '/heartbeat', {
           method: 'POST', signal: AbortSignal.any([current.abort.signal, AbortSignal.timeout(4000)]),
         })
         await response.body?.cancel()
         if (response.status === 404 && operation.current === current) {
+          if (!canPreview()) return suspendPreview()
           setError(tRef.current('error.sessionClosed'))
           void stop()
         }
@@ -558,6 +578,11 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     const released = stop()
     const abort = new AbortController()
     const current = { abort, device, snapshot, compatibility, info: null, queue: null, opening: true }
+    if (device.platform === 'ios' && !snapshot) {
+      current.grace = previewGrace(() => {
+        if (operation.current === current) suspendPreview()
+      })
+    }
     operation.current = current
     setBusy(true)
     notice(tRef.current('status.connecting', { name: displayDeviceName(device, tRef.current) }))
@@ -567,19 +592,33 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       setText('')
       format.current = {}
       geometry.current = { rotation: 0 }
-      const info = await post('/sessions', { deviceId: device.id, snapshot, replace, compatibility }, { signal: abort.signal }, tRef.current)
+      const info = await post('/sessions', {
+        deviceId: device.id, snapshot, replace, compatibility, panelKey, sequence: ++openSequence.current,
+      }, { signal: abort.signal }, tRef.current)
       if (operation.current !== current) { await remove(info); return }
       current.info = info
       current.queue = inputQueue(input => post('/sessions/' + info.id + '/input', input, undefined, tRef.current), failure => {
         if (operation.current === current) setError(failure.message)
       }, tRef.current)
       setConnected({ device, ...info })
+      if (info.controlsPending) {
+        void json('/sessions/' + info.id + '/controls', { signal: abort.signal }, tRef.current).then(controls => {
+          if (operation.current !== current) return
+          setConnected(previous => previous?.id === info.id
+            ? { ...previous, ...controls, controlsPending: false } : previous)
+        }).catch(failure => {
+          if (operation.current !== current) return
+          setConnected(previous => previous?.id === info.id ? { ...previous, controlsPending: false } : previous)
+          setError(failure.message)
+        })
+      }
       notice('')
       if (SNAPSHOT_MODES.has(info.mode)) {
         await grab(info)
       } else {
         const fail = (failure) => {
           if (operation.current !== current || abort.signal.aborted) return
+          if (!canPreview()) return suspendPreview()
           setError(failure.message)
           setStatus(tRef.current('status.previewStopped'))
           if (failure.message === tRef.current('error.hevcNeedsFfmpeg')) setSetupOpen(true)
@@ -598,6 +637,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       }
     } catch (failure) {
       if (operation.current === current) {
+        if (!canPreview()) return suspendPreview()
         setError(failure.message)
         setStatus(tRef.current('status.connectFailed'))
         if (device.platform === 'android' && /scrcpy|Android SDK/.test(failure.message)) setSetupOpen(true)
@@ -1027,7 +1067,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       <span>{[error, ...inventory.errors].filter(Boolean).map(message => localizeMessage(message, t)).join('\n')}</span>
     </div>}
     {connected?.mode === 'iphone-refresh' && <p className="mdp-status">{t('stage.iphoneRefresh')}</p>}
-    {connected?.mode === 'iphone-stream' && !connected.input && <p className="mdp-status">{t('stage.iphoneView')}</p>}
+    {connected?.mode === 'iphone-stream' && !connected.input && <p className="mdp-status">{t(connected.controlsPending ? 'stage.controlProbe' : 'stage.iphoneView')}</p>}
     {setupOpen && <SetupPanel report={environment} checking={setupChecking} error={setupError}
       running={setupRunning} notice={setupNotice && t(setupNotice)} t={t}
       androidReady={inventory.devices.some(device => device.platform === 'android' && device.state === 'device')}

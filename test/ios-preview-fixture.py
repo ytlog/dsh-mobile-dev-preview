@@ -1,4 +1,5 @@
 """Run the production USB bridge against in-memory phone services."""
+import asyncio
 import runpy
 import sys
 from types import ModuleType
@@ -28,7 +29,9 @@ class Service:
     async def get_status(self):
         if serial == "idle":
             return {"value": {"ready": True, "build": {}}}
-        if serial != "wda":
+        if serial == "slow":
+            await asyncio.sleep(0.6)
+        elif serial != "wda":
             raise ConnectionError()
         return {"sessionId": "external"}
 

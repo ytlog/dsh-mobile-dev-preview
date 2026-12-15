@@ -345,6 +345,7 @@ var zh = {
   "stage.connect": "\u8FDE\u63A5\u624B\u673A",
   "stage.iphoneCompat": "\u517C\u5BB9\u9884\u89C8",
   "stage.iphoneRefresh": "\u5F53\u524D\u4E3A\u81EA\u52A8\u622A\u56FE\uFF0C\u53EA\u80FD\u67E5\u770B\u3002\u8BF7\u5728\u73AF\u5883\u914D\u7F6E\u4E2D\u51C6\u5907 iPhone\uFF0C\u6216\u8FDE\u63A5\u5DF2\u6709\u7684 WDA \u4F1A\u8BDD\u4EE5\u63A7\u5236\u624B\u673A\u3002",
+  "stage.controlProbe": "\u6B63\u5728\u68C0\u6D4B iPhone \u89E6\u63A7\u670D\u52A1\u2026",
   "stage.iphoneView": "\u5F53\u524D\u4EC5\u53EF\u89C2\u770B\u3002\u624B\u673A\u672A\u63D0\u4F9B\u53EF\u7528\u7684\u89E6\u63A7\u670D\u52A1\uFF0C\u8BF7\u542F\u52A8 WebDriverAgent \u4F1A\u8BDD\u540E\u91CD\u65B0\u8FDE\u63A5\u3002",
   "stage.snapshotOnly": "\u4EC5\u622A\u56FE",
   "stage.emptyHint": "\u8BF7\u8FDE\u63A5\u5E76\u6388\u6743\u624B\u673A\uFF0C\u6216\u542F\u52A8\u672C\u673A\u6A21\u62DF\u5668",
@@ -571,6 +572,7 @@ var en = {
   "stage.connect": "Connect",
   "stage.iphoneCompat": "Compatibility preview",
   "stage.iphoneRefresh": "Auto-refreshing screenshots are view-only. Prepare the iPhone in Environment Setup or connect an existing WDA session for control.",
+  "stage.controlProbe": "Checking iPhone touch support\u2026",
   "stage.iphoneView": "View only. No touch service is available. Start a WebDriverAgent session and reconnect.",
   "stage.snapshotOnly": "Screenshot only",
   "stage.emptyHint": "Connect and authorize a phone, or start a local emulator or simulator",
@@ -1656,6 +1658,31 @@ function estimateLayout(frame, type) {
   const context = sample.getContext("2d", { willReadFrequently: true });
   context.drawImage(frame, 0, 0, sample.width, sample.height);
   return visualRegions(context.getImageData(0, 0, sample.width, sample.height), type);
+}
+
+// src/client/preview-grace.js
+function previewGrace(expire, delay = 1e4) {
+  let timer, deadline;
+  function cancel() {
+    clearTimeout(timer);
+    timer = void 0;
+  }
+  function release() {
+    cancel();
+    expire();
+  }
+  return {
+    hide() {
+      if (timer !== void 0) return;
+      deadline = Date.now() + delay;
+      timer = setTimeout(release, delay);
+    },
+    show() {
+      if (timer !== void 0 && Date.now() >= deadline) release();
+      else cancel();
+    },
+    cancel
+  };
 }
 
 // src/client/preview-glyph.jsx
@@ -3094,6 +3121,8 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
   const operation = (0, import_react7.useRef)(null);
   const releasing = (0, import_react7.useRef)(null);
   const resumePreview = (0, import_react7.useRef)(null);
+  const [panelKey] = (0, import_react7.useState)(() => crypto.randomUUID());
+  const openSequence = (0, import_react7.useRef)(0);
   const frozen = (0, import_react7.useRef)(null);
   const liveDuringMark = (0, import_react7.useRef)(null);
   const draftDevice = (0, import_react7.useRef)(null);
@@ -3273,10 +3302,14 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     finishRecording();
     const previous = operation.current;
     if (!previous) return releasing.current;
+    previous.grace?.cancel();
     releaseInput();
     operation.current = null;
     previous.queue?.close();
-    if (!previous.info) previous.abort.abort();
+    if (!previous.info) {
+      previous.abort.abort();
+      return releasing.current;
+    }
     releasing.current = remove(previous.info).finally(() => previous.abort.abort());
     return releasing.current;
   }
@@ -3302,7 +3335,15 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     void stop();
   }
   function updatePreviewVisibility() {
-    if (!canPreview()) return suspendPreview();
+    const current = operation.current;
+    if (!canPreview()) {
+      if (!current?.grace) return suspendPreview();
+      releaseInput();
+      finishRecording();
+      current.grace.hide();
+      return;
+    }
+    current?.grace?.show();
     const previous = resumePreview.current;
     resumePreview.current = null;
     if (previous) void connect(previous.device, previous.snapshot, false, previous.compatibility);
@@ -3330,6 +3371,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     const current = operation.current;
     if (!connected || current?.info?.id !== connected.id) return;
     const timer = setInterval(async () => {
+      if (!canPreview()) return;
       try {
         const response = await request("/sessions/" + connected.id + "/heartbeat", {
           method: "POST",
@@ -3337,6 +3379,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
         });
         await response.body?.cancel();
         if (response.status === 404 && operation.current === current) {
+          if (!canPreview()) return suspendPreview();
           setError(tRef.current("error.sessionClosed"));
           void stop();
         }
@@ -3392,6 +3435,11 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
     const released = stop();
     const abort = new AbortController();
     const current = { abort, device, snapshot, compatibility, info: null, queue: null, opening: true };
+    if (device.platform === "ios" && !snapshot) {
+      current.grace = previewGrace(() => {
+        if (operation.current === current) suspendPreview();
+      });
+    }
     operation.current = current;
     setBusy(true);
     notice(tRef.current("status.connecting", { name: displayDeviceName(device, tRef.current) }));
@@ -3401,7 +3449,14 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       setText("");
       format.current = {};
       geometry.current = { rotation: 0 };
-      const info = await post("/sessions", { deviceId: device.id, snapshot, replace, compatibility }, { signal: abort.signal }, tRef.current);
+      const info = await post("/sessions", {
+        deviceId: device.id,
+        snapshot,
+        replace,
+        compatibility,
+        panelKey,
+        sequence: ++openSequence.current
+      }, { signal: abort.signal }, tRef.current);
       if (operation.current !== current) {
         await remove(info);
         return;
@@ -3411,12 +3466,23 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
         if (operation.current === current) setError(failure.message);
       }, tRef.current);
       setConnected({ device, ...info });
+      if (info.controlsPending) {
+        void json("/sessions/" + info.id + "/controls", { signal: abort.signal }, tRef.current).then((controls) => {
+          if (operation.current !== current) return;
+          setConnected((previous) => previous?.id === info.id ? { ...previous, ...controls, controlsPending: false } : previous);
+        }).catch((failure) => {
+          if (operation.current !== current) return;
+          setConnected((previous) => previous?.id === info.id ? { ...previous, controlsPending: false } : previous);
+          setError(failure.message);
+        });
+      }
       notice("");
       if (SNAPSHOT_MODES.has(info.mode)) {
         await grab(info);
       } else {
         const fail = (failure) => {
           if (operation.current !== current || abort.signal.aborted) return;
+          if (!canPreview()) return suspendPreview();
           setError(failure.message);
           setStatus(tRef.current("status.previewStopped"));
           if (failure.message === tRef.current("error.hevcNeedsFfmpeg")) setSetupOpen(true);
@@ -3435,6 +3501,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       }
     } catch (failure) {
       if (operation.current === current) {
+        if (!canPreview()) return suspendPreview();
         setError(failure.message);
         setStatus(tRef.current("status.connectFailed"));
         if (device.platform === "android" && /scrcpy|Android SDK/.test(failure.message)) setSetupOpen(true);
@@ -3887,7 +3954,7 @@ function Panel({ sessionId, useTabInfo, ctx, draftAnnotations, t = defaultT }) {
       onAction: capture,
       onStop: finishRecording
     }
-  ))), !!(error || inventory.errors.length) && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-feedback", role: "alert" }, /* @__PURE__ */ import_react7.default.createElement(WarningIcon, { size: 15 }), /* @__PURE__ */ import_react7.default.createElement("span", null, [error, ...inventory.errors].filter(Boolean).map((message) => localizeMessage(message, t)).join("\n"))), connected?.mode === "iphone-refresh" && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-status" }, t("stage.iphoneRefresh")), connected?.mode === "iphone-stream" && !connected.input && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-status" }, t("stage.iphoneView")), setupOpen && /* @__PURE__ */ import_react7.default.createElement(
+  ))), !!(error || inventory.errors.length) && /* @__PURE__ */ import_react7.default.createElement("div", { className: "mdp-feedback", role: "alert" }, /* @__PURE__ */ import_react7.default.createElement(WarningIcon, { size: 15 }), /* @__PURE__ */ import_react7.default.createElement("span", null, [error, ...inventory.errors].filter(Boolean).map((message) => localizeMessage(message, t)).join("\n"))), connected?.mode === "iphone-refresh" && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-status" }, t("stage.iphoneRefresh")), connected?.mode === "iphone-stream" && !connected.input && /* @__PURE__ */ import_react7.default.createElement("p", { className: "mdp-status" }, t(connected.controlsPending ? "stage.controlProbe" : "stage.iphoneView")), setupOpen && /* @__PURE__ */ import_react7.default.createElement(
     SetupPanel,
     {
       report: environment,

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.5
+
+- Fix false preview conflicts when the same panel reconnects after returning to the foreground.
+- Keep live iPhone previews connected for 10 seconds during brief tab switches.
+- Show USB preview frames while touch support is being detected and reuse recent device scans.
+
+Automated tests cover delayed touch detection and tab switching. Physical iPhone verification is pending.
+
 ## 0.1.4
 
 - When iOS 27 or later reports a missing developer disk image during preview startup, mount it on the selected USB iPhone and retry once.

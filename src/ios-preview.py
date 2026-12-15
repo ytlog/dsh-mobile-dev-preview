@@ -145,6 +145,15 @@ def send_frame(picture):
     sys.stdout.buffer.flush()
 
 
+async def run_controls(stack, provider, remote):
+    kind, service, session = await controller(stack, provider, remote)
+    status(kind)
+    if service:
+        await inputs(kind, service, session)
+    else:
+        await asyncio.Future()  # View-only capture lasts until the host closes the pipe.
+
+
 async def main(serial, major):
     async with AsyncExitStack() as stack:
         if major >= 17:
@@ -155,12 +164,11 @@ async def main(serial, major):
         dvt = await stack.enter_async_context(DvtProvider(provider))
         screen = await stack.enter_async_context(Screenshot(dvt))
         picture = await screen.get_screenshot()
-        kind, service, session = await controller(stack, provider, major >= 17)
-        status(kind)
-        task = asyncio.create_task(inputs(kind, service, session)) if service else None
+        status("video")
+        task = asyncio.create_task(run_controls(stack, provider, major >= 17))
         loop = asyncio.get_running_loop()
         try:
-            while not task or not task.done():
+            while not task.done():
                 # Wait for the pipe before taking another frame. A slow viewer must
                 # not accumulate full-resolution images or block the input task.
                 start = time.monotonic()
@@ -168,9 +176,8 @@ async def main(serial, major):
                 await asyncio.sleep(max(0, 1 / 15 - (time.monotonic() - start)))
                 picture = await asyncio.wait_for(screen.get_screenshot(), 10)
         finally:
-            if task:
-                task.cancel()
-                await asyncio.gather(task, return_exceptions=True)
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)
 
 
 if __name__ == "__main__":

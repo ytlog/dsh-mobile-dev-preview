@@ -78,10 +78,27 @@ export function createMobileHost(config = {}) {
   const setup = createSetup(config)
   let closing = false
 
+  // Polls always request a fresh scan. A click immediately following a poll
+  // may reuse its result, but never keep a missing device across scans.
+  let phoneScan, lastPhones = [], scannedAt = 0
+  function scanPhones() {
+    if (!phoneScan) {
+      phoneScan = iphoneDevices(config).then(phones => {
+        lastPhones = phones
+        scannedAt = Date.now()
+        return phones
+      }, error => {
+        lastPhones = []
+        throw error
+      }).finally(() => { phoneScan = undefined })
+    }
+    return phoneScan
+  }
+
   async function listDevices() {
     const sources = [
       ['Android', androidDevices(config)],
-      ['iPhone', iphoneDevices(config)],
+      ['iPhone', scanPhones()],
       ['iPhone', simulatorDevices()],
       ['HarmonyOS', harmonyDevices(config)],
     ]
@@ -135,7 +152,11 @@ export function createMobileHost(config = {}) {
     }
     if (deviceId.startsWith('ios:')) {
       const serial = deviceId.slice(4)
-      const devices = await iphoneDevices(config).catch(() => [])
+      if (!phoneScan && Date.now() - scannedAt < 5000) {
+        const cached = lastPhones.find(phone => phone.id === deviceId)
+        if (cached) return cached
+      }
+      const devices = await scanPhones().catch(() => [])
       const found = devices.find(entry => entry.id === deviceId)
       if (found) return found
       if (Object.hasOwn(config.wdaTargets, serial)) {
@@ -149,7 +170,11 @@ export function createMobileHost(config = {}) {
     return found
   }
 
-  async function start(peerId, deviceId, snapshot, replace, response, compatibility) {
+  async function start(peerId, options, response) {
+    const { deviceId, panelKey, sequence } = options
+    const replace = options.replace === true
+    const canResume = typeof panelKey === 'string' && /^[a-f0-9-]{36}$/i.test(panelKey) &&
+      Number.isSafeInteger(sequence) && sequence > 0
     if (typeof deviceId !== 'string') throw new Error('需要指定设备。')
     const device = await findDevice(deviceId)
     if (!device) throw new Error('设备已断开，请重新选择。')
@@ -158,9 +183,13 @@ export function createMobileHost(config = {}) {
       if (closing || response.destroyed) throw new Error('预览请求已取消。')
       const previous = reserved.get(device.id)
       if (!previous) break
+      // Discovery can complete out of order. A delayed request must never
+      // cancel a newer opening or active session belonging to this panel.
+      const samePanel = canResume && previous.panelKey === panelKey
+      if (samePanel && sequence <= previous.sequence) throw new Error('预览请求已取消。')
       if (previous.session?.ending) {
         await previous.session.ending
-      } else if (!replace) {
+      } else if (!replace && !samePanel) {
         return null
       } else if (previous.session) {
         await end(previous.session)
@@ -171,12 +200,12 @@ export function createMobileHost(config = {}) {
     }
     const abort = new AbortController()
     const { promise: opened, resolve: finishOpening } = Promise.withResolvers()
-    const reservation = { abort, opened, session: null }
+    const reservation = { abort, opened, session: null, panelKey: canResume ? panelKey : null, sequence }
     const cancel = () => { if (!response.writableEnded) abort.abort() }
     response.once('close', cancel)
     reserved.set(device.id, reservation)
     try {
-      const forceSnapshot = snapshot && device.platform === 'ios'
+      const forceSnapshot = options.snapshot === true && device.platform === 'ios'
       const connection = device.platform === 'harmony'
         ? await startHarmony(device, config, abort.signal)
         : device.simulator ? await startSimulator(device, config, abort.signal) : forceSnapshot ? {
@@ -184,7 +213,7 @@ export function createMobileHost(config = {}) {
         } : device.platform === 'ios' && config.wdaTargets[device.serial]
           ? await startWda(config.wdaTargets[device.serial], abort.signal)
           : device.platform === 'android' ? await startAndroid(device, config, abort.signal)
-          : await startIphone(device, config, abort.signal, compatibility)
+          : await startIphone(device, config, abort.signal, options.compatibility === true)
       if (abort.signal.aborted || response.destroyed) {
         await connection.close()
         throw new Error('预览请求已取消。')
@@ -265,10 +294,10 @@ export function createMobileHost(config = {}) {
       }
       if (resource === 'sessions' && parts.length === 1 && method === 'POST') {
         const options = await body(request)
-        const session = await start(peer.id, options.deviceId, options.snapshot === true, options.replace === true, response, options.compatibility === true)
+        const session = await start(peer.id, options, response)
         if (!session) return json(response, 409, { error: '手机正在另一个窗口预览。点击「连接手机」可切换到这里。' })
         return json(response, 201, { id: session.id, mode: session.connection.mode,
-          input: !!session.connection.input,
+          controlsPending: !!session.connection.controlsReady, input: !!session.connection.input,
           h264Fallback: session.connection.hasH264Fallback === true, layout: !!session.connection.layout,
           camera: !!session.connection.openCamera,
           buttons: session.connection.buttons || [],
@@ -288,6 +317,13 @@ export function createMobileHost(config = {}) {
         return json(response, 200, {})
       }
       const { connection } = session
+      if (method === 'GET' && action === 'controls' && connection.controlsReady) {
+        await connection.controlsReady
+        if (!response.destroyed) return json(response, 200, {
+          input: !!connection.input, layout: !!connection.layout, buttons: connection.buttons || [],
+        })
+        return
+      }
       if (method === 'GET' && (action === 'video' || action === 'mp4')) {
         return await video(response, session, action === 'mp4')
       }
