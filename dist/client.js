@@ -781,6 +781,7 @@ var HOST_ERROR_EN = Object.freeze({
   "\u8BF7\u5728\u300C\u73AF\u5883\u914D\u7F6E\u300D\u4E2D\u5B89\u88C5 iPhone \u9884\u89C8\u5DE5\u5177\u3002": "Install the iPhone preview tools in Environment Setup.",
   "iPhone \u622A\u56FE\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u4FE1\u4EFB\u3001\u5F00\u53D1\u8005\u6A21\u5F0F\u548C\u5F00\u53D1\u8005\u955C\u50CF\u3002": "iPhone screenshot failed. Check trust, Developer Mode, and the developer image.",
   "\u6A21\u62DF\u5668\u8F93\u5165\u670D\u52A1\u5DF2\u65AD\u5F00\uFF0C\u8BF7\u91CD\u65B0\u8FDE\u63A5\u3002": "Simulator input disconnected. Reconnect to the simulator.",
+  "iPhone \u5F00\u53D1\u8005\u955C\u50CF\u672A\u6302\u8F7D\u3002\u8BF7\u7528 USB \u8FDE\u63A5\u5E76\u89E3\u9501\u624B\u673A\uFF0C\u5728\u300C\u73AF\u5883\u914D\u7F6E\u300D\u4E2D\u70B9\u51FB\u300C\u51C6\u5907 iPhone\u300D\u3002": "The developer image is missing. Connect by USB, unlock your iPhone and click \u201CPrepare iPhone\u201D in Setup.",
   "iPhone \u91C7\u96C6\u670D\u52A1\u542F\u52A8\u5931\u8D25\u3002\u8BF7\u68C0\u67E5\u5F00\u53D1\u8005\u6A21\u5F0F\u548C\u5F00\u53D1\u8005\u955C\u50CF\u3002": "Failed to start the iPhone capture service. Check Developer Mode and the developer image.",
   "iPhone \u65E0\u6CD5\u5904\u7406\u6B64\u8F93\u5165\u3002": "The iPhone could not handle that input.",
   "\u89C6\u9891\u6570\u636E\u957F\u5EA6\u65E0\u6548\u3002": "Invalid video packet length.",

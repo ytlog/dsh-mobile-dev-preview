@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4
+
+- When iOS 27 or later reports a missing developer disk image during preview startup, mount it on the selected USB iPhone and retry once.
+- If the image is still missing, show recovery steps in English or Chinese.
+
+Automated tests cover recovery and the retry limit. Physical iPhone verification is pending.
+
 ## 0.1.3
 
 - Add Layout Grid to iPhone, iOS Simulator and HarmonyOS annotations. The grid uses matching WDA, AXe or ArkUI control bounds when available.

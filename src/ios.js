@@ -215,6 +215,21 @@ export async function startIphone(device, config, signal, compatibility = false)
       close() {},
     }
   }
+  return startDisplay(device, config, tool, signal, true)
+}
+
+export async function mountIphoneImage(device, tool, signal) {
+  try {
+    await command(tool.file, [...tool.prefix, 'mounter', 'auto-mount', '--udid=' + device.serial],
+      { signal, timeout: 180000 })
+  } catch (error) {
+    signal.throwIfAborted()
+    if (/developer[ _-]?mode/i.test(error.stderr || '')) throw new Error('请在 iPhone 上打开开发者模式。')
+    throw new Error('无法准备 iPhone，请检查 USB 连接和网络后重试。')
+  }
+}
+
+async function startDisplay(device, config, tool, signal, canMount) {
   const port = await freePort()
   const password = randomBytes(24).toString('hex')
   const authorization = 'Basic ' + Buffer.from('dsh:' + password).toString('base64')
@@ -242,6 +257,15 @@ export async function startIphone(device, config, signal, compatibility = false)
     }
     if (!ready) {
       const detail = processHandle.output().replaceAll(password, '[hidden]')
+      if (/DeveloperDiskImage/i.test(detail) && /none is mounted|mounter auto-mount/i.test(detail)) {
+        processHandle.stop()
+        signal.throwIfAborted()
+        if (!canMount || !device.usb) {
+          throw new Error('iPhone 开发者镜像未挂载。请用 USB 连接并解锁手机，在「环境配置」中点击「准备 iPhone」。')
+        }
+        await mountIphoneImage(device, tool, signal)
+        return startDisplay(device, config, tool, signal, false)
+      }
       throw new Error(detail.split(/\r?\n/).slice(-3).join('\n') || 'iPhone 采集服务启动失败。请检查开发者模式和开发者镜像。')
     }
     let keys = new Set()

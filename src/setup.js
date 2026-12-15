@@ -7,7 +7,7 @@ import { Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { scrcpyServer } from './android.js'
 import { harmonyCapabilities } from './harmony.js'
-import { iphoneDevices } from './ios.js'
+import { iphoneDevices, mountIphoneImage } from './ios.js'
 import { adbPath, axePath, command, executable, ffmpegPath, goIosPath, iosTool } from './process.js'
 import { setupAssets } from './setup-assets.js'
 import { simulatorCapabilities } from './simulator.js'
@@ -328,14 +328,7 @@ async function prepareIphone(config, deviceId, signal) {
   })
   const device = devices.find(entry => entry.usb && entry.id === deviceId)
   if (!device) throw new Error('请用 USB 连接并解锁 iPhone，然后点「信任」。')
-  try {
-    await command(tool.file, [...tool.prefix, 'mounter', 'auto-mount', '--udid=' + device.serial],
-      { signal, timeout: 180000 })
-  } catch (error) {
-    signal.throwIfAborted()
-    if (/developer[ _-]?mode/i.test(error.stderr || '')) throw new Error('请在 iPhone 上打开开发者模式。')
-    throw new Error('无法准备 iPhone，请检查 USB 连接和网络后重试。')
-  }
+  await mountIphoneImage(device, tool, signal)
 }
 
 async function openWindowsPage(kind, signal) {

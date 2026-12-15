@@ -531,6 +531,7 @@ const HOST_ERROR_EN = Object.freeze({
   '请在「环境配置」中安装 iPhone 预览工具。': 'Install the iPhone preview tools in Environment Setup.',
   'iPhone 截图失败，请检查信任、开发者模式和开发者镜像。': 'iPhone screenshot failed. Check trust, Developer Mode, and the developer image.',
   '模拟器输入服务已断开，请重新连接。': 'Simulator input disconnected. Reconnect to the simulator.',
+  'iPhone 开发者镜像未挂载。请用 USB 连接并解锁手机，在「环境配置」中点击「准备 iPhone」。': 'The developer image is missing. Connect by USB, unlock your iPhone and click “Prepare iPhone” in Setup.',
   'iPhone 采集服务启动失败。请检查开发者模式和开发者镜像。': 'Failed to start the iPhone capture service. Check Developer Mode and the developer image.',
   'iPhone 无法处理此输入。': 'The iPhone could not handle that input.',
   '视频数据长度无效。': 'Invalid video packet length.',
