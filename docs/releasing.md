@@ -9,7 +9,7 @@ npm ci
 npm run release:pack
 ```
 
-这条命令运行测试、构建客户端，并检查安装包是否包含 Host、客户端、DSH 配置、图标和双语详情。输出位于 `dist/release/`，包含 `.tgz` 和对应的 SHA-256 文件。有仓库访问权限的用户也可以下载工作流生成的产物。 [Build plugin package 工作流](https://github.com/ytlog/mobile-dev-preview/actions/workflows/package.yml)
+这条命令运行测试、构建客户端，并检查安装包是否包含 Host、客户端、DSH 配置、图标和双语详情。输出位于 `dist/release/`，包含 `.tgz` 和对应的 SHA-256 文件。有仓库访问权限的用户也可以下载工作流生成的产物。 [Build plugin package 工作流](https://github.com/ytlog/dsh-mobile-dev-preview/actions/workflows/package.yml)
 
 用匹配版本的 Harness 在测试 profile 中安装候选包。下方的 `web` 适用于本地 Web 界面。
 
@@ -21,7 +21,7 @@ dsh plugin --profile web add "/absolute/path/to/dist/release/dsh-mobile-dev-prev
 
 ## 发布到 GitHub Releases
 
-用对应的 Git 标签创建正式发布（预发布勾选 Pre-release），将验收通过的 `.tgz` 和配套的 `.sha256` 一起上传到 Assets。发布后验证两个附件可下载，并更新中英文 README 的下载链接。 [v0.1.4 发布页](https://github.com/ytlog/mobile-dev-preview/releases/tag/v0.1.4)
+用对应的 Git 标签创建正式发布（预发布勾选 Pre-release），将验收通过的 `.tgz` 和配套的 `.sha256` 一起上传到 Assets。发布后验证两个附件可下载，并更新中英文 README 的下载链接。 [v0.1.4 发布页](https://github.com/ytlog/dsh-mobile-dev-preview/releases/tag/v0.1.4)
 
 ## 发布到 npm
 
@@ -38,6 +38,6 @@ npm view dsh-mobile-dev-preview dist-tags --json
 
 ## 插件市场
 
-社区市场使用独立审核。准备投稿时，将仓库标记为 `dsh-plugin`，再向 Awesome DSH Plugin 提交 `data/plugins/ytlog__mobile-dev-preview.yml`，分类填写 `ui`。使用 GitHub Release 分发时，可用条目的 `tarball` 字段指向固定标签下的 `.tgz` 附件。市场截图在仓库根目录的 `screenshots.json` 声明，展示 Android 和 iOS 的屏幕标注。 [社区投稿说明](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)
+社区市场使用独立审核。准备投稿时，将仓库标记为 `dsh-plugin`，再向 Awesome DSH Plugin 提交 `data/plugins/ytlog__dsh-mobile-dev-preview.yml`，分类填写 `ui`。使用 GitHub Release 分发时，可用条目的 `tarball` 字段指向固定标签下的 `.tgz` 附件。市场截图在仓库根目录的 `screenshots.json` 声明，展示 Android 和 iOS 的屏幕标注。 [社区投稿说明](https://github.com/awesome-dsh-plugin/awesome-dsh-plugin/blob/main/contributing.md)
 
 需要在 DSH 原生「发现」中提供团队目录时，使用项目的可安装版本生成格式为 `1` 的索引，再通过「插件 → 发现 → 添加索引源」接入。 [DSH 插件索引文档](https://deepseek-harness.github.io/deepseek-harness/guide/plugin-market)

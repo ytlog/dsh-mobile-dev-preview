@@ -19,8 +19,8 @@ Physical iPhone and HarmonyOS layout capture still need end-to-end verification.
 ## 0.1.2
 
 - Add continuous USB preview for iPhones running iOS 18.6 and other versions before iOS 27. Instruments capture is capped at 15 fps. Actual frame rates vary. If the persistent connection fails, screenshots refresh automatically.
-- Detect available touch services and running WebDriverAgent runners over USB. On view-only devices, control requires a signed, running WebDriverAgent. [Setup guide](https://github.com/ytlog/mobile-dev-preview/blob/v0.1.2/docs/advanced.zh-CN.md)
-- Improve iPhone tool installation with cached downloads, longer timeouts, Python 3.12 preference and clearer error messages. Add a [Mac diagnostic script](https://github.com/ytlog/mobile-dev-preview/blob/v0.1.2/scripts/check-iphone-mac.command).
+- Detect available touch services and running WebDriverAgent runners over USB. On view-only devices, control requires a signed, running WebDriverAgent. [Setup guide](https://github.com/ytlog/dsh-mobile-dev-preview/blob/v0.1.2/docs/advanced.zh-CN.md)
+- Improve iPhone tool installation with cached downloads, longer timeouts, Python 3.12 preference and clearer error messages. Add a [Mac diagnostic script](https://github.com/ytlog/dsh-mobile-dev-preview/blob/v0.1.2/scripts/check-iphone-mac.command).
 
 The iOS 18.6 tests use simulated device services. Physical iPhone streaming and control still need end-to-end verification.
 
@@ -68,7 +68,7 @@ First stable release for **Android**, **iOS Simulator**, **iPhone (iOS 27+)**, a
 
 ## 0.1.0-alpha.5
 
-- Commits the built client bundle (`dist/client.js`) to the repository so installing directly from GitHub (`github:ytlog/mobile-dev-preview`) loads the sidebar UI without running build scripts.
+- Commits the built client bundle (`dist/client.js`) to the repository so installing directly from GitHub (`github:ytlog/dsh-mobile-dev-preview`) loads the sidebar UI without running build scripts.
 
 ## 0.1.0-alpha.4
 

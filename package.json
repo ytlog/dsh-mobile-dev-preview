@@ -4,13 +4,13 @@
   "description": "Preview Android, iOS, and HarmonyOS screens in the DeepSeek Harness sidebar, control supported devices, and attach annotated screenshots to your draft.",
   "author": "ytlog",
   "license": "MIT",
-  "homepage": "https://github.com/ytlog/mobile-dev-preview#readme",
+  "homepage": "https://github.com/ytlog/dsh-mobile-dev-preview#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ytlog/mobile-dev-preview.git"
+    "url": "git+https://github.com/ytlog/dsh-mobile-dev-preview.git"
   },
   "bugs": {
-    "url": "https://github.com/ytlog/mobile-dev-preview/issues"
+    "url": "https://github.com/ytlog/dsh-mobile-dev-preview/issues"
   },
   "keywords": [
     "dsh-plugin",

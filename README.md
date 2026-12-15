@@ -37,7 +37,7 @@ Freeze an iOS or HarmonyOS preview and select **Layout Grid**. The grid uses a m
 
 ### 1. Install the plugin
 
-1. Open the [v0.1.4 release](https://github.com/ytlog/mobile-dev-preview/releases/tag/v0.1.4) and download [`dsh-mobile-dev-preview-0.1.4.tgz`](https://github.com/ytlog/mobile-dev-preview/releases/download/v0.1.4/dsh-mobile-dev-preview-0.1.4.tgz) from **Assets**. Keep the `.tgz` file intact.
+1. Open the [v0.1.4 release](https://github.com/ytlog/dsh-mobile-dev-preview/releases/tag/v0.1.4) and download [`dsh-mobile-dev-preview-0.1.4.tgz`](https://github.com/ytlog/dsh-mobile-dev-preview/releases/download/v0.1.4/dsh-mobile-dev-preview-0.1.4.tgz) from **Assets**. Keep the `.tgz` file intact.
 2. In DeepSeek Harness Desktop, open **Plugins → Add plugin**. If prompted, choose **Install a third-party plugin**.
 3. Select the local file or path option, then select the downloaded `.tgz` or paste its absolute path. Restart Harness when prompted.
 
@@ -72,7 +72,7 @@ Snap to Android UI controls or draw a region on iOS Simulator, attach the note a
 
 https://github.com/user-attachments/assets/b62e1a26-1f49-473c-b846-44be19f83ab2
 
-[Download video (MP4)](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/videos/annotations.mp4?raw=true)
+[Download video (MP4)](https://github.com/ytlog/dsh-mobile-dev-preview/blob/main/assets/videos/annotations.mp4?raw=true)
 
 ### Live preview & hardware shortcuts
 
@@ -80,7 +80,7 @@ Tap directly on the Android preview and trigger Back, Mute, and Power shortcuts 
 
 https://github.com/user-attachments/assets/db61efd4-ac57-4aea-a773-53d3e682d55c
 
-[Download video (MP4)](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/videos/device-controls.mp4?raw=true)
+[Download video (MP4)](https://github.com/ytlog/dsh-mobile-dev-preview/blob/main/assets/videos/device-controls.mp4?raw=true)
 
 ### Screenshots, screen recording & device files
 
@@ -88,7 +88,7 @@ Save a screenshot, record a clip, and pull a photo from the device via **Capture
 
 https://github.com/user-attachments/assets/5f5cbfc2-01ea-4830-bf78-078bfcf95382
 
-[Download video (MP4)](https://github.com/ytlog/mobile-dev-preview/blob/main/assets/videos/capture-and-files.mp4?raw=true)
+[Download video (MP4)](https://github.com/ytlog/dsh-mobile-dev-preview/blob/main/assets/videos/capture-and-files.mp4?raw=true)
 
 ## Documentation
 
